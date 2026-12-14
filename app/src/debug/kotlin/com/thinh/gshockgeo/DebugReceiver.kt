@@ -11,7 +11,7 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Debug builds only. Test hooks driven over adb:
- *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd raw --es hex "'2e 02'"
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd raw --es hex "'1d, 1e 00'"  (comma-separated reads share one session)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd tide --ei id 2504
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sun --ed lat 21.03 --ed lon 105.85
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd city --ed lat 21.03 --ed lon 105.85
@@ -66,13 +66,17 @@ class DebugReceiver : BroadcastReceiver() {
             "rawwrite" -> {
                 val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
                 WatchLink.use(context, device) { link ->
-                    link.write(intent.getStringExtra("hex")!!.split(" ").map { it.toInt(16).toByte() }.toByteArray())
+                    for (frame in intent.getStringExtra("hex")!!.split(",")) {
+                        link.write(frame.trim().split(" ").map { it.toInt(16).toByte() }.toByteArray())
+                    }
                 }
             }
             "raw" -> {
                 val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
                 WatchLink.use(context, device) { link ->
-                    link.read(intent.getStringExtra("hex")!!.split(" ").map { it.toInt(16).toByte() }.toByteArray())
+                    for (frame in intent.getStringExtra("hex")!!.split(",")) {
+                        link.read(frame.trim().split(" ").map { it.toInt(16).toByte() }.toByteArray())
+                    }
                 }
             }
         }

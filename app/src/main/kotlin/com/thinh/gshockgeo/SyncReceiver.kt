@@ -18,6 +18,8 @@ class SyncReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> register(context)
             ACTION_LOCATION -> onLocation(context, intent)
+            // G-SHOCK MOVE moves home time to the new zone within a minute; the world slot follows after it.
+            Intent.ACTION_TIMEZONE_CHANGED -> SyncJob.schedule(context, ZONE_CHANGE_DELAY_MILLIS)
         }
     }
 
@@ -32,6 +34,7 @@ class SyncReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_LOCATION = "com.thinh.gshockgeo.LOCATION"
         private const val INTERVAL_MILLIS = 15 * 60_000L
+        private const val ZONE_CHANGE_DELAY_MILLIS = 2 * 60_000L
         // Far below the ~55 km it takes to move sunrise 2 minutes, so no real change is missed.
         private const val MIN_DISTANCE_METERS = 20_000f
 

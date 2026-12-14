@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.location.Location
 import android.util.Log
+import java.time.ZoneId
 
 private const val TAG = "GShockGeo"
 
@@ -73,13 +74,15 @@ object WatchSync {
 
     /** Brings the watch in line with the targets. Returns false when something must be retried. */
     suspend fun sync(context: Context): Boolean {
-        val location = target(context) ?: return true
-        val station = station(context) ?: return true
+        val location = target(context)
+        val station = station(context)
         val device = WatchLink.findWatch(context) ?: return false.also { Log.w(TAG, "watch not connected to G-SHOCK MOVE, retrying later") }
         val ok = WatchLink.use(context, device) { link ->
-            val locationOk = syncLocation(link, location.latitude, location.longitude)
-            val tideOk = syncTide(link, station)
-            locationOk && tideOk
+            // First, so the 1D/1E frames syncLocation echoes already hold the new world slot.
+            val worldOk = syncWorldTime(link, WorldCity.forZone(ZoneId.systemDefault()))
+            val locationOk = location == null || syncLocation(link, location.latitude, location.longitude)
+            val tideOk = station == null || syncTide(link, station)
+            worldOk && locationOk && tideOk
         }
         if (ok) context.prefs().edit().putLong("synced_at", System.currentTimeMillis()).apply()
         return ok
@@ -88,17 +91,56 @@ object WatchSync {
     private suspend fun syncLocation(link: WatchLink, lat: Double, lon: Double): Boolean {
         if (matches(link.readLocation(), lat, lon)) return true
         // The official app's order: 1D, 1E, 24, 1F, time. A lone 24 write is dropped; 1D/1E/1F are echoed unchanged.
-        val dstState = link.read(byteArrayOf(0x1D))
-        val dstSetting = link.read(byteArrayOf(0x1E, 0x00))
-        val cityName = link.read(byteArrayOf(0x1F, 0x00))
+        val dstState = link.read(byteArrayOf(WatchProtocol.CLASS_DST_STATE))
+        val zones = link.readZones()
+        val cityName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME))
         dstState?.let { link.write(it) }
-        dstSetting?.let { link.write(it) }
+        zones?.let { (home, world) ->
+            link.write(home)
+            link.write(world)
+        }
         link.write(WatchProtocol.locationFrame(lat, lon))
         cityName?.let { link.write(it) }
         link.write(WatchProtocol.timeFrame())
         val stored = link.readLocation()
         Log.i(TAG, "watch location now $stored")
         return matches(stored, lat, lon)
+    }
+
+    /** Sets the world-time slot. The watch drops a world-slot write unless both slots' 1E and 1F are written together. */
+    private suspend fun syncWorldTime(link: WatchLink, city: WorldCity): Boolean {
+        val (homeZone, worldZone) = link.readZones() ?: return false
+        val worldName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME))
+        if (worldZone.contentEquals(city.zoneFrame()) && worldName.contentEquals(city.nameFrame())) return true
+        Log.i(TAG, "setting world time to ${city.name}, was ${worldZone.hex()} ${worldName?.hex()}")
+        val dstState = link.read(byteArrayOf(WatchProtocol.CLASS_DST_STATE)) ?: return false
+        val homeName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME)) ?: return false
+        // Slot 1's city id sits at bytes 7-8: `1d 00 01 02 02 5a 76 00 00 ff ...`.
+        if (dstState.size < 9) return false.also { Log.w(TAG, "unexpected DST state ${dstState.hex()}") }
+        link.write(dstState.copyOf().also {
+            it[7] = city.id.toByte()
+            it[8] = (city.id shr 8).toByte()
+        })
+        link.write(homeZone)
+        link.write(city.zoneFrame())
+        link.write(homeName)
+        link.write(city.nameFrame())
+        link.write(WatchProtocol.timeFrame())
+        val stored = link.readZones()?.second
+        val storedName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME))
+        Log.i(TAG, "world time now ${stored?.hex()} ${storedName?.hex()}")
+        return stored.contentEquals(city.zoneFrame()) && storedName.contentEquals(city.nameFrame())
+    }
+
+    /**
+     * Home and world 1E frames. The watch answers 1E reads in slot order whatever index is asked, then
+     * `ff 81 1e`; a time write starts the order over.
+     */
+    private suspend fun WatchLink.readZones(): Pair<ByteArray, ByteArray>? {
+        write(WatchProtocol.timeFrame())
+        val home = read(byteArrayOf(WatchProtocol.CLASS_ZONE, WatchProtocol.HOME_TIME)) ?: return null
+        val world = read(byteArrayOf(WatchProtocol.CLASS_ZONE, WatchProtocol.WORLD_TIME)) ?: return null
+        return home to world
     }
 
     private suspend fun syncTide(link: WatchLink, port: TidePort): Boolean {

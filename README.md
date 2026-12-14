@@ -22,6 +22,9 @@ the official app.
   inland, the tide is flat.
 - **Station ids:** a station's id is derived from its contents (name, position, tide, time zone), above
   Casio's id range, so any change shows up as a new id and is uploaded again. An upload takes about 10 s.
+- **World time:** G-SHOCK MOVE moves the watch's home time to the phone's time zone. Outside UTC+7 the app sets
+  world time to Vietnam (`SAIGON`); in UTC+7 it sets world time to UTC. It checks 2 minutes after the phone's
+  time zone changes, after G-SHOCK MOVE has moved home time.
 - **Repair:** every sync reads the watch first and writes only what differs. A sync also runs 30 s after the
   watch reconnects, because G-SHOCK MOVE rewrites the location and tide on reconnect (as "no position" when it lacks
   background location permission).

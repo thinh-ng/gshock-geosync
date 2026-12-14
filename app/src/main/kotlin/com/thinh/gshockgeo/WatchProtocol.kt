@@ -17,6 +17,9 @@ object WatchProtocol {
     val CCC: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     const val CLASS_TIME: Byte = 0x09
+    const val CLASS_DST_STATE: Byte = 0x1D
+    const val CLASS_ZONE: Byte = 0x1E
+    const val CLASS_CITY_NAME: Byte = 0x1F
     const val CLASS_LOCATION: Byte = 0x24
     const val CLASS_TIDE: Byte = 0x2E
     const val TIDE_SETTINGS_UNIT: Byte = 0x02
@@ -24,6 +27,7 @@ object WatchProtocol {
     const val TIDE_SOURCE_APP_PORT: Byte = 0x04
     const val CATEGORY_TIDE: Byte = 0x23
     const val HOME_TIME: Byte = 0x00
+    const val WORLD_TIME: Byte = 0x01
 
     // Written big-endian but read back little-endian; a little-endian write is silently dropped.
     fun locationFrame(lat: Double, lon: Double, order: ByteOrder = ByteOrder.BIG_ENDIAN, radioId: Byte = 0): ByteArray =
