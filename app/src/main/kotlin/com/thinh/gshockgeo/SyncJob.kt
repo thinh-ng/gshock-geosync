@@ -22,15 +22,20 @@ class SyncJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         synchronized(lock) { running = true }
         work = scope.launch {
-            val ok = try {
+            val outcome = try {
                 WatchSync.sync(this@SyncJob)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 FileLog.i(this@SyncJob, "sync failed: $e")
-                false
+                WatchSync.Outcome.FAILED
             }
-            FileLog.i(this@SyncJob, if (ok) "sync done" else "sync incomplete, retrying later")
+            FileLog.i(this@SyncJob, when (outcome) {
+                WatchSync.Outcome.DONE -> "sync done"
+                WatchSync.Outcome.NO_LOCATION -> "sync done, but no location; looking again in 15 min"
+                WatchSync.Outcome.FAILED -> "sync incomplete, retrying later"
+            })
+            val ok = outcome != WatchSync.Outcome.FAILED
             jobFinished(params, !ok)
             // A failed sync is retried by the backoff, which also covers any request queued meanwhile.
             // Under one lock, so the routine check cannot replace a sync requested in between.
@@ -38,7 +43,8 @@ class SyncJob : JobService() {
                 running = false
                 val queued = rerun
                 rerun = false
-                if (ok) schedule(this@SyncJob, if (queued) 0 else CHECK_MILLIS)
+                val nextMillis = if (outcome == WatchSync.Outcome.NO_LOCATION) RETRY_MILLIS else CHECK_MILLIS
+                if (ok) schedule(this@SyncJob, if (queued) 0 else nextMillis)
             }
         }
         return true

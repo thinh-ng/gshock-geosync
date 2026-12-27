@@ -69,22 +69,27 @@ object WatchSync {
             ?: TidePort.flat(id, name, location.latitude, location.longitude)
     }
 
-    /** Brings the watch in line with the targets. Returns false when something must be retried. */
-    suspend fun sync(context: Context): Boolean {
+    /** NO_LOCATION: the watch matches the last known place, but where the phone is now is unknown. */
+    enum class Outcome { DONE, NO_LOCATION, FAILED }
+
+    /** Brings the watch in line with the targets. */
+    suspend fun sync(context: Context): Outcome {
         // Location updates have gone silent before, so every sync renews them and looks for itself.
         SyncReceiver.register(context)
-        CurrentLocation.find(context)?.let { onLocation(context, it) }
+        val here = CurrentLocation.find(context)
+        here?.let { onLocation(context, it) }
         val location = target(context)
         val station = station(context)
         val device = WatchLink.findWatch(context)
-            ?: return false.also { FileLog.i(context, "watch not connected to G-SHOCK MOVE, retrying later") }
+            ?: return Outcome.FAILED.also { FileLog.i(context, "watch not connected to G-SHOCK MOVE, retrying later") }
         val ok = WatchLink.use(context, device) { link ->
             val clockOk = syncClock(context, link, WorldCity.forZone(ZoneId.systemDefault()), location)
             val tideOk = station == null || syncTide(context, link, station)
             clockOk && tideOk
         }
-        if (ok) context.prefs().edit().putLong("synced_at", System.currentTimeMillis()).apply()
-        return ok
+        if (!ok) return Outcome.FAILED
+        context.prefs().edit().putLong("synced_at", System.currentTimeMillis()).apply()
+        return if (here == null) Outcome.NO_LOCATION else Outcome.DONE
     }
 
     /**

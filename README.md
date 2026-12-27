@@ -35,7 +35,7 @@ the official app.
 Location comes from Android's fused provider at balanced power (Wi-Fi and cell): at most every 15 minutes and
 only after a 20 km move. A sync also runs 3 hours after the last one, to catch a move nothing reported. Every sync
 renews that request and, when the phone has no fix from the last hour, asks for one: Wi-Fi and cell first, then GPS
-for up to 2 minutes. Failed syncs retry every 15 minutes.
+for up to 2 minutes. When neither finds the phone, it looks again every 15 minutes. Failed syncs retry every 15 minutes.
 
 ## Requirements
 
