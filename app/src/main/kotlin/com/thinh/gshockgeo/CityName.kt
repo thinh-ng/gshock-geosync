@@ -5,10 +5,14 @@ import android.location.Location
 import java.text.Normalizer
 import java.util.Locale
 
-/** Names a location after the city around it, from GeoNames' cities of 15,000+ people bundled in assets. */
+/**
+ * Names a location after the city around it, from GeoNames' cities of 15,000+ people bundled in assets,
+ * or by its coordinates when there is none.
+ */
 object CityName {
     private class City(val name: String, val lat: Double, val lon: Double, val population: Long)
 
+    // A city farther away has visibly different sunrise and sunset times, so its name would mislead.
     private const val RADIUS_KM = 50.0
     // Weights population against distance, so the outskirts of Hanoi (Gia Lam, 300k at 3 km) still
     // read "HANOI" (8M at 10 km), while a town far from any big city keeps its own name.
@@ -16,14 +20,19 @@ object CityName {
 
     @Volatile private var cities: List<City>? = null
 
-    fun lookup(context: Context, lat: Double, lon: Double): String? {
+    fun lookup(context: Context, lat: Double, lon: Double): String {
         val all = cities ?: load(context).also { cities = it }
-        val withDistance = all.map { it to distanceKm(lat, lon, it.lat, it.lon) }
-        val near = withDistance.filter { it.second <= RADIUS_KM }
-        val best = if (near.isEmpty()) withDistance.minByOrNull { it.second }
-        else near.maxByOrNull { (city, km) -> city.population / Math.pow(km + DISTANCE_OFFSET_KM, 2.0) }
-        return best?.first?.name?.let(::toWatchText)?.takeIf { it.isNotBlank() }
+        val best = all.map { it to distanceKm(lat, lon, it.lat, it.lon) }
+            .filter { (_, km) -> km <= RADIUS_KM }
+            .maxByOrNull { (city, km) -> city.population / Math.pow(km + DISTANCE_OFFSET_KM, 2.0) }
+        return best?.first?.name?.let(::toWatchText)?.takeIf { it.isNotBlank() } ?: coordinates(lat, lon)
     }
+
+    /** "39.0N 83.0E" */
+    private fun coordinates(lat: Double, lon: Double) = String.format(
+        Locale.ROOT, "%.1f%s %.1f%s",
+        Math.abs(lat), if (lat >= 0) "N" else "S", Math.abs(lon), if (lon >= 0) "E" else "W",
+    )
 
     private fun load(context: Context): List<City> =
         context.assets.open("cities.tsv").bufferedReader().useLines { lines ->

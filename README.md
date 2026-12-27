@@ -15,7 +15,8 @@ the official app.
 - **Station:** the watch always holds a tide station uploaded by this app instead of its built-in USER-1
   point. The station is named after the largest city nearby, weighted by distance, from a bundled offline
   list (GeoNames, cities of 15,000+ people), in upper-case ASCII: Gia Lam becomes `HANOI`, Đà Lạt becomes
-  `DA LAT`. The watch holds 18 characters; longer names are cut. Regenerate the list with `tools/cities.py`.
+  `DA LAT`. With no city within 50 km it is named by its coordinates, such as `39.0N 83.0E`. The watch holds 18
+  characters; longer names are cut. Regenerate the list with `tools/cities.py`.
 - **Sunrise/sunset from the station:** the station carries your location, not the tide station's, so
   sunrise/sunset stays exact.
 - **Tide:** the station carries the tide of the nearest station within 100 km in Casio's table. Farther

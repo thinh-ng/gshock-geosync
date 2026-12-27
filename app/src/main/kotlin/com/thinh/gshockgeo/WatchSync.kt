@@ -60,7 +60,7 @@ object WatchSync {
      */
     fun station(context: Context): TidePort? {
         val location = target(context) ?: return null
-        val name = CityName.lookup(context, location.latitude, location.longitude) ?: "HOME"
+        val name = CityName.lookup(context, location.latitude, location.longitude)
         val port = TidePorts.byId(context, targetPortId(context))
         val draft = port?.relocated(0, name, location.latitude, location.longitude)
             ?: TidePort.flat(0, name, location.latitude, location.longitude)
