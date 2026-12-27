@@ -19,7 +19,10 @@ class SyncReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> register(context)
             ACTION_LOCATION -> onLocation(context, intent)
             // G-SHOCK MOVE moves home time to the new zone within a minute; the world slot follows after it.
-            Intent.ACTION_TIMEZONE_CHANGED -> SyncJob.schedule(context, ZONE_CHANGE_DELAY_MILLIS)
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                FileLog.i(context, "time zone ${java.util.TimeZone.getDefault().id}")
+                SyncJob.schedule(context, ZONE_CHANGE_DELAY_MILLIS)
+            }
         }
     }
 
@@ -27,7 +30,7 @@ class SyncReceiver : BroadcastReceiver() {
         val location = intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED, Location::class.java)
             ?: intent.getParcelableArrayListExtra(LocationManager.KEY_LOCATIONS, Location::class.java)?.lastOrNull()
             ?: return
-        Log.i(TAG, "location update ${location.latitude},${location.longitude}")
+        FileLog.i(context, "location update ${location.latitude},${location.longitude}")
         if (WatchSync.onLocation(context, location)) SyncJob.schedule(context)
     }
 
@@ -57,9 +60,9 @@ class SyncReceiver : BroadcastReceiver() {
                 manager.requestLocationUpdates(provider, request, pendingIntent)
                 Log.i(TAG, "location updates registered ($provider)")
             } catch (e: SecurityException) {
-                Log.w(TAG, "no location permission: $e")
+                FileLog.i(context, "no location permission: $e")
             } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "no location provider: $e")
+                FileLog.i(context, "no location provider: $e")
             }
         }
     }

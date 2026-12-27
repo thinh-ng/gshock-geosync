@@ -15,9 +15,9 @@ data class WorldCity(val id: Int, val offsetQuarters: Int, val dstQuarters: Int,
         id.toByte(), (id shr 8).toByte(), offsetQuarters.toByte(), dstQuarters.toByte(), dstRule.toByte(),
     )
 
-    /** `1f 01` and 18 bytes of ASCII, zero padded. */
-    fun nameFrame(): ByteArray =
-        byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME) + name.toByteArray(Charsets.US_ASCII).copyOf(18)
+    fun nameFrame(): ByteArray = WatchProtocol.nameFrame(WatchProtocol.WORLD_TIME, name)
+
+    fun isHeld(zone: ByteArray, name: ByteArray) = zone.contentEquals(zoneFrame()) && name.contentEquals(nameFrame())
 
     companion object {
         private val HOME_OFFSET: ZoneOffset = ZoneOffset.ofHours(7)

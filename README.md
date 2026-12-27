@@ -25,12 +25,16 @@ the official app.
 - **World time:** G-SHOCK MOVE moves the watch's home time to the phone's time zone. Outside UTC+7 the app sets
   world time to Vietnam (`SAIGON`); in UTC+7 it sets world time to UTC. It checks 2 minutes after the phone's
   time zone changes, after G-SHOCK MOVE has moved home time.
+- **City names on the watch:** the watch blanks the home and world names (shown as `???????`) whenever its time
+  zones are written, so the app always writes both names back, and repairs blank ones it finds.
 - **Repair:** every sync reads the watch first and writes only what differs. A sync also runs 30 s after the
   watch reconnects, because G-SHOCK MOVE rewrites the location and tide on reconnect (as "no position" when it lacks
   background location permission).
 
-Location comes from Android's fused provider at balanced power (Wi-Fi and cell, no GPS chip): at most every
-15 minutes and only after a 20 km move. Failed syncs retry every 15 minutes.
+Location comes from Android's fused provider at balanced power (Wi-Fi and cell): at most every 15 minutes and
+only after a 20 km move. A sync also runs 3 hours after the last one, to catch a move nothing reported. Every sync
+renews that request and, when the phone has no fix from the last hour, asks for one: Wi-Fi and cell first, then GPS
+for up to 2 minutes. Failed syncs retry every 15 minutes.
 
 ## Requirements
 
@@ -88,6 +92,18 @@ Casio service `26eb000d-b012-49a8-b1f8-394fb2032b0f`; see `WatchProtocol.kt`, `W
   is the built-in USER-1 point.
 - Tide station upload: a 1009-byte record sent through the Convoy characteristic (`26eb0024`) inside a
   data-request transaction (`26eb0023`, category `0x23`).
+
+## Logs
+
+Location updates, time zone changes and every sync are logged to a file that survives reboots, on release builds
+too. It holds your coordinates.
+
+```
+adb shell cat /sdcard/Android/data/com.thinh.gshockgeo/files/sync.log
+```
+
+Do not force-stop the app: Android then sends it nothing, even after a reboot, until its setup is started again
+(see Install).
 
 ## Debug hooks
 

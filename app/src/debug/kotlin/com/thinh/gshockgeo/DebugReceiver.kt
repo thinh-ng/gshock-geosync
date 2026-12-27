@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeout
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd city --ed lat 21.03 --ed lon 105.85
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd custom --es name TEST --ed lat 21.0 --ed lon 105.9 --ei port 2503
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sync
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd fix  (ignores recent fixes)
  */
 class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -36,6 +37,7 @@ class DebugReceiver : BroadcastReceiver() {
     private suspend fun run(context: Context, intent: Intent) {
         when (intent.getStringExtra("cmd")) {
             "sync" -> SyncJob.schedule(context)
+            "fix" -> Log.i(TAG, "fix: ${CurrentLocation.find(context, maxAgeMillis = 0)}")
             "sun" -> {
                 val lat = intent.getDoubleExtra("lat", 0.0)
                 val lon = intent.getDoubleExtra("lon", 0.0)

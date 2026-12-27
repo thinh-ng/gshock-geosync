@@ -6,7 +6,6 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,8 +13,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-
-private const val TAG = "GShockGeo"
 
 /** Runs the watch sync; a tide upload takes about 30 s, longer than a broadcast may run. Retries every 15 min. */
 class SyncJob : JobService() {
@@ -30,19 +27,19 @@ class SyncJob : JobService() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "sync failed: $e")
+                FileLog.i(this@SyncJob, "sync failed: $e")
                 false
             }
-            Log.i(TAG, if (ok) "sync done" else "sync incomplete, retrying later")
+            FileLog.i(this@SyncJob, if (ok) "sync done" else "sync incomplete, retrying later")
             jobFinished(params, !ok)
             // A failed sync is retried by the backoff, which also covers any request queued meanwhile.
-            val again = synchronized(lock) {
+            // Under one lock, so the routine check cannot replace a sync requested in between.
+            synchronized(lock) {
                 running = false
                 val queued = rerun
                 rerun = false
-                queued && ok
+                if (ok) schedule(this@SyncJob, if (queued) 0 else CHECK_MILLIS)
             }
-            if (again) schedule(this@SyncJob)
         }
         return true
     }
@@ -61,6 +58,8 @@ class SyncJob : JobService() {
     companion object {
         private const val JOB_ID = 1
         private const val RETRY_MILLIS = 15 * 60_000L
+        // Finds a move even when no location update, time zone change or reconnect reports it.
+        private const val CHECK_MILLIS = 3 * 60 * 60_000L
         private val lock = Any()
         private var running = false
         private var rerun = false

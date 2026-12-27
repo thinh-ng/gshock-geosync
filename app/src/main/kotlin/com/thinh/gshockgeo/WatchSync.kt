@@ -3,10 +3,7 @@ package com.thinh.gshockgeo
 import android.content.Context
 import android.content.SharedPreferences
 import android.location.Location
-import android.util.Log
 import java.time.ZoneId
-
-private const val TAG = "GShockGeo"
 
 /**
  * Decides what the watch should hold and makes the watch match. The watch always gets a station of our
@@ -36,13 +33,13 @@ object WatchSync {
         val current = target(context)
         val shift = current?.let { SunTimes.shiftMinutes(it.latitude, it.longitude, here.latitude, here.longitude) }
         if (shift == null || shift >= MIN_SUN_SHIFT_MINUTES) {
-            Log.i(TAG, "new sun location, shift ${shift?.let { "%.1f".format(it) } ?: "n/a"} min")
+            FileLog.i(context, "new sun location, shift ${shift?.let { "%.1f".format(it) } ?: "n/a"} min")
             context.prefs().writeLocation("target", here)
             changed = true
         }
         val portId = choosePort(context, here)
         if (portId != targetPortId(context)) {
-            Log.i(TAG, "new tide port $portId")
+            FileLog.i(context, "new tide port $portId")
             context.prefs().edit().putInt("target_port", portId).apply()
             changed = true
         }
@@ -74,63 +71,60 @@ object WatchSync {
 
     /** Brings the watch in line with the targets. Returns false when something must be retried. */
     suspend fun sync(context: Context): Boolean {
+        // Location updates have gone silent before, so every sync renews them and looks for itself.
+        SyncReceiver.register(context)
+        CurrentLocation.find(context)?.let { onLocation(context, it) }
         val location = target(context)
         val station = station(context)
-        val device = WatchLink.findWatch(context) ?: return false.also { Log.w(TAG, "watch not connected to G-SHOCK MOVE, retrying later") }
+        val device = WatchLink.findWatch(context)
+            ?: return false.also { FileLog.i(context, "watch not connected to G-SHOCK MOVE, retrying later") }
         val ok = WatchLink.use(context, device) { link ->
-            // First, so the 1D/1E frames syncLocation echoes already hold the new world slot.
-            val worldOk = syncWorldTime(link, WorldCity.forZone(ZoneId.systemDefault()))
-            val locationOk = location == null || syncLocation(link, location.latitude, location.longitude)
-            val tideOk = station == null || syncTide(link, station)
-            worldOk && locationOk && tideOk
+            val clockOk = syncClock(context, link, WorldCity.forZone(ZoneId.systemDefault()), location)
+            val tideOk = station == null || syncTide(context, link, station)
+            clockOk && tideOk
         }
         if (ok) context.prefs().edit().putLong("synced_at", System.currentTimeMillis()).apply()
         return ok
     }
 
-    private suspend fun syncLocation(link: WatchLink, lat: Double, lon: Double): Boolean {
-        if (matches(link.readLocation(), lat, lon)) return true
-        // The official app's order: 1D, 1E, 24, 1F, time. A lone 24 write is dropped; 1D/1E/1F are echoed unchanged.
-        val dstState = link.read(byteArrayOf(WatchProtocol.CLASS_DST_STATE))
-        val zones = link.readZones()
-        val cityName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME))
-        dstState?.let { link.write(it) }
-        zones?.let { (home, world) ->
-            link.write(home)
-            link.write(world)
-        }
-        link.write(WatchProtocol.locationFrame(lat, lon))
-        cityName?.let { link.write(it) }
-        link.write(WatchProtocol.timeFrame())
-        val stored = link.readLocation()
-        Log.i(TAG, "watch location now $stored")
-        return matches(stored, lat, lon)
-    }
-
-    /** Sets the world-time slot. The watch drops a world-slot write unless both slots' 1E and 1F are written together. */
-    private suspend fun syncWorldTime(link: WatchLink, city: WorldCity): Boolean {
+    /**
+     * Location and both time slots, in the official app's order: 1D, 1E, 24, 1F, time. The watch blanks both
+     * names (`ff`, shown as ???) on a 1D/1E write and drops a lone 24, so every frame is written every time.
+     */
+    private suspend fun syncClock(context: Context, link: WatchLink, city: WorldCity, location: Location?): Boolean {
         val (homeZone, worldZone) = link.readZones() ?: return false
-        val worldName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME))
-        if (worldZone.contentEquals(city.zoneFrame()) && worldName.contentEquals(city.nameFrame())) return true
-        Log.i(TAG, "setting world time to ${city.name}, was ${worldZone.hex()} ${worldName?.hex()}")
+        val homeName = link.readName(WatchProtocol.HOME_TIME) ?: return false
+        val worldName = link.readName(WatchProtocol.WORLD_TIME) ?: return false
+        val homeNamed = !isBlankName(homeName)
+        if (homeNamed && city.isHeld(worldZone, worldName) && isHeld(location, link.readLocation())) return true
+        FileLog.i(context, "setting world time ${city.name}, location ${location?.latitude},${location?.longitude}; " +
+            "was ${homeName.hex()} | ${worldZone.hex()} | ${worldName.hex()}")
         val dstState = link.read(byteArrayOf(WatchProtocol.CLASS_DST_STATE)) ?: return false
-        val homeName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME)) ?: return false
         // Slot 1's city id sits at bytes 7-8: `1d 00 01 02 02 5a 76 00 00 ff ...`.
-        if (dstState.size < 9) return false.also { Log.w(TAG, "unexpected DST state ${dstState.hex()}") }
+        if (dstState.size < 9) return false.also { FileLog.i(context, "unexpected DST state ${dstState.hex()}") }
         link.write(dstState.copyOf().also {
             it[7] = city.id.toByte()
             it[8] = (city.id shr 8).toByte()
         })
         link.write(homeZone)
         link.write(city.zoneFrame())
-        link.write(homeName)
+        location?.let { link.write(WatchProtocol.locationFrame(it.latitude, it.longitude)) }
+        link.write(if (homeNamed) homeName else WatchProtocol.nameFrame(WatchProtocol.HOME_TIME, zoneCityName(ZoneId.systemDefault())))
         link.write(city.nameFrame())
-        link.write(WatchProtocol.timeFrame())
-        val stored = link.readZones()?.second
-        val storedName = link.read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME))
-        Log.i(TAG, "world time now ${stored?.hex()} ${storedName?.hex()}")
-        return stored.contentEquals(city.zoneFrame()) && storedName.contentEquals(city.nameFrame())
+        val (_, storedZone) = link.readZones() ?: return false
+        val storedHomeName = link.readName(WatchProtocol.HOME_TIME) ?: return false
+        val storedWorldName = link.readName(WatchProtocol.WORLD_TIME) ?: return false
+        val storedLocation = link.readLocation()
+        FileLog.i(context, "watch now ${storedHomeName.hex()} | ${storedZone.hex()} | ${storedWorldName.hex()} | $storedLocation")
+        return !isBlankName(storedHomeName) && city.isHeld(storedZone, storedWorldName) && isHeld(location, storedLocation)
     }
+
+    private fun isBlankName(frame: ByteArray) = frame.drop(2).all { it == 0xFF.toByte() || it == 0.toByte() }
+
+    /** "Asia/Shanghai" -> "SHANGHAI", as G-SHOCK MOVE names home time. */
+    private fun zoneCityName(zone: ZoneId) = CityName.toWatchText(zone.id.substringAfterLast('/').replace('_', ' '))
+
+    private suspend fun WatchLink.readName(slot: Byte) = read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, slot))
 
     /**
      * Home and world 1E frames. The watch answers 1E reads in slot order whatever index is asked, then
@@ -143,18 +137,18 @@ object WatchSync {
         return home to world
     }
 
-    private suspend fun syncTide(link: WatchLink, port: TidePort): Boolean {
+    private suspend fun syncTide(context: Context, link: WatchLink, port: TidePort): Boolean {
         val settings = link.read(byteArrayOf(WatchProtocol.CLASS_TIDE, WatchProtocol.TIDE_SETTINGS_UNIT))
         if (settings != null && TideTransfer.isSelected(settings, port.id)) return true
-        Log.i(TAG, "uploading station ${port.name} (${port.id})")
+        FileLog.i(context, "uploading station ${port.name} (${port.id})")
         return TideTransfer.upload(link, port)
     }
 
     private suspend fun WatchLink.readLocation() =
         read(byteArrayOf(WatchProtocol.CLASS_LOCATION, WatchProtocol.HOME_TIME))?.let(WatchProtocol::parseLocation)
 
-    private fun matches(stored: Pair<Double, Double>?, lat: Double, lon: Double) =
-        stored != null && Math.abs(stored.first - lat) < 1e-6 && Math.abs(stored.second - lon) < 1e-6
+    private fun isHeld(wanted: Location?, stored: Pair<Double, Double>?) = wanted == null ||
+        stored != null && Math.abs(stored.first - wanted.latitude) < 1e-6 && Math.abs(stored.second - wanted.longitude) < 1e-6
 
     private fun Context.prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

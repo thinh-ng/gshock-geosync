@@ -5,9 +5,6 @@ import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
-
-private const val TAG = "GShockGeo"
 
 /**
  * Exported because the Bluetooth stack sends ACL_CONNECTED from its own process, which a
@@ -20,7 +17,7 @@ class WatchConnectedReceiver : BroadcastReceiver() {
         val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         if (device?.name?.startsWith("CASIO") != true) return
         // G-SHOCK MOVE rewrites location and tide during its own connect sequence; let it finish, then repair.
-        Log.i(TAG, "watch connected")
+        FileLog.i(context, "watch connected")
         SyncJob.schedule(context, RECONNECT_DELAY_MILLIS)
     }
 

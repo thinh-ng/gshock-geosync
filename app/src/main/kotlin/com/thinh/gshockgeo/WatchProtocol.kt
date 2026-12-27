@@ -43,6 +43,10 @@ object WatchProtocol {
         return buf.double to buf.double
     }
 
+    /** `1f <slot>` and 18 bytes of ASCII, zero padded. */
+    fun nameFrame(slot: Byte, name: String): ByteArray =
+        byteArrayOf(CLASS_CITY_NAME, slot) + name.toByteArray(Charsets.US_ASCII).copyOf(18)
+
     fun timeFrame(now: LocalDateTime = LocalDateTime.now()): ByteArray =
         ByteBuffer.allocate(11).order(ByteOrder.LITTLE_ENDIAN)
             .put(CLASS_TIME)
