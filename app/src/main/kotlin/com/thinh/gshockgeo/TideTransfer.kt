@@ -1,14 +1,11 @@
 package com.thinh.gshockgeo
 
 import android.bluetooth.BluetoothGattCharacteristic
-import android.util.Log
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-
-private const val TAG = "GShockGeo"
 
 /**
  * Uploads a tide port and selects it, the way G-SHOCK MOVE does (WatchDataWriter.writeTideData):
@@ -24,16 +21,16 @@ object TideTransfer {
     private const val CHUNK_GAP_MILLIS = 400L
     private val SETTINGS_REQUEST = byteArrayOf(WatchProtocol.CLASS_TIDE, WatchProtocol.TIDE_SETTINGS_UNIT)
 
-    suspend fun upload(link: WatchLink, port: TidePort): Boolean {
+    suspend fun upload(link: WatchLink, port: TidePort, zone: ZoneRule): Boolean {
         val settings = link.read(SETTINGS_REQUEST)
         if (settings == null || settings.size < 7) {
-            Log.w(TAG, "could not read tide settings: ${settings?.hex()}")
+            FileLog.i("could not read tide settings: ${settings?.hex()}")
             return false
         }
         link.enableNotify(WatchProtocol.DATA_REQUEST)
         link.enableNotify(WatchProtocol.CONVOY)
         val sent = try {
-            sendRecord(link, port.record())
+            sendRecord(link, port.record(zone))
         } catch (e: Throwable) {
             abort(link)
             throw e
@@ -44,7 +41,7 @@ object TideTransfer {
         }
         link.write(selectPort(settings, port.id))
         val after = link.read(SETTINGS_REQUEST)
-        Log.i(TAG, "tide settings now ${after?.hex()}")
+        FileLog.i("tide settings now ${after?.hex()}")
         return after != null && isSelected(after, port.id)
     }
 
@@ -58,21 +55,21 @@ object TideTransfer {
 
         val start = link.awaitNotification(WatchProtocol.CONVOY, 5_000) { it[0] == 0x00.toByte() }
         if (start == null || start.size < 2 || start[1] != 0x00.toByte()) {
-            Log.w(TAG, "watch refused the transfer: ${start?.hex()}")
+            FileLog.i("watch refused the transfer: ${start?.hex()}")
             return false
         }
         val params = link.awaitNotification(WatchProtocol.CONVOY, 5_000) { it[0] == 0x02.toByte() || it[0] == 0x06.toByte() }
         if (params == null || params.size < 3) {
-            Log.w(TAG, "no transfer parameters: ${params?.hex()}")
+            FileLog.i("no transfer parameters: ${params?.hex()}")
             return false
         }
         val mtu = ByteBuffer.wrap(params, 1, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
         val chunkSize = mtu - 4
         if (chunkSize <= 0) {
-            Log.w(TAG, "unusable mtu $mtu")
+            FileLog.i("unusable mtu $mtu")
             return false
         }
-        Log.i(TAG, "uploading ${record.size} bytes, mtu $mtu, chunk $chunkSize")
+        FileLog.i("uploading ${record.size} bytes, mtu $mtu, chunk $chunkSize")
 
         for (offset in record.indices step chunkSize) {
             val chunk = record.copyOfRange(offset, minOf(offset + chunkSize, record.size))
@@ -84,10 +81,10 @@ object TideTransfer {
             it.size >= 2 && it[0] == CMD_END && it[1] == WatchProtocol.CATEGORY_TIDE
         }
         if (end == null) {
-            Log.w(TAG, "watch never confirmed the upload")
+            FileLog.i("watch never confirmed the upload")
             return false
         }
-        Log.i(TAG, "watch confirmed upload: ${end.hex()}")
+        FileLog.i("watch confirmed upload: ${end.hex()}")
         link.write(WatchProtocol.DATA_REQUEST, transaction(CMD_END, 0), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
         return true
     }
@@ -96,7 +93,7 @@ object TideTransfer {
     private suspend fun abort(link: WatchLink) = withContext(NonCancellable) {
         runCatching {
             link.write(WatchProtocol.DATA_REQUEST, transaction(CMD_ABORT, 0), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-        }.onFailure { Log.w(TAG, "abort failed: $it") }
+        }.onFailure { FileLog.i("abort failed: $it") }
     }
 
     /** [cmd][category 0x23][length, 24-bit little-endian] */

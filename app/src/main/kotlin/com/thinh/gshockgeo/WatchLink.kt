@@ -12,13 +12,19 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "GShockGeo"
+// Replies take over 5 s while G-SHOCK MOVE is busy on the same link.
+private const val REPLY_TIMEOUT_MILLIS = 15_000L
+private const val BUSY_RETRIES = 50
+private const val BUSY_RETRY_MILLIS = 100L
 
 /**
  * One GATT session to the watch. Android multiplexes GATT clients over one link,
@@ -46,11 +52,12 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
         Log.i(TAG, "-> read ${request.hex()}")
         write(WatchProtocol.READ_REQUEST, request, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
         // An error reply looks like `ff <status> <class>`.
-        val reply = awaitNotification(WatchProtocol.ALL_FEATURES, 5_000) {
+        val reply = awaitNotification(WatchProtocol.ALL_FEATURES, REPLY_TIMEOUT_MILLIS) {
             it.startsWith(request) || (it.size >= 3 && it[0] == 0xFF.toByte() && it[2] == request[0])
         }
-        if (reply == null) Log.w(TAG, "no reply to ${request.hex()}")
-        return reply?.takeIf { it.startsWith(request) }
+        if (reply?.startsWith(request) == true) return reply
+        FileLog.i(if (reply == null) "no reply to ${request.hex()}" else "watch refused ${request.hex()}: ${reply.hex()}")
+        return null
     }
 
     suspend fun write(frame: ByteArray) {
@@ -61,8 +68,15 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     suspend fun write(uuid: UUID, value: ByteArray, type: Int) {
         val done = CompletableDeferred<Int>().also { pendingWrite = it }
         checkAlive()
-        check(gatt.writeCharacteristic(characteristic(uuid), value, type) == BluetoothStatusCodes.SUCCESS) { "write rejected" }
-        val status = withTimeout(10_000) { done.await() }
+        var result = gatt.writeCharacteristic(characteristic(uuid), value, type)
+        var retries = 0
+        while (result == BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY && retries++ < BUSY_RETRIES) {
+            delay(BUSY_RETRY_MILLIS)
+            checkAlive()
+            result = gatt.writeCharacteristic(characteristic(uuid), value, type)
+        }
+        check(result == BluetoothStatusCodes.SUCCESS) { "write rejected, status $result" }
+        val status = withTimeout(REPLY_TIMEOUT_MILLIS) { done.await() }
         check(status == BluetoothGatt.GATT_SUCCESS) { "write status $status" }
     }
 
@@ -170,6 +184,9 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
                 link.discover()
                 link.enableNotify(WatchProtocol.ALL_FEATURES)
                 return block(link)
+            } catch (e: TimeoutCancellationException) {
+                // It is a CancellationException, which would end the caller's coroutine without an error.
+                throw IllegalStateException("the watch did not answer in time", e)
             } finally {
                 link.close()
             }

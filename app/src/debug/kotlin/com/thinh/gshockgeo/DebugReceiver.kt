@@ -12,11 +12,10 @@ import kotlinx.coroutines.withTimeout
 /**
  * Debug builds only. Test hooks driven over adb:
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd raw --es hex "'1d, 1e 00'"  (comma-separated reads share one session)
- *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd tide --ei id 2504
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sun --ed lat 21.03 --ed lon 105.85
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd city --ed lat 21.03 --ed lon 105.85
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd custom --es name TEST --ed lat 21.0 --ed lon 105.9 --ei port 2503
- *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sync
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sync  (a full check; "quarter" for a quarter check)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd fix  (ignores recent fixes)
  */
 class DebugReceiver : BroadcastReceiver() {
@@ -36,8 +35,9 @@ class DebugReceiver : BroadcastReceiver() {
 
     private suspend fun run(context: Context, intent: Intent) {
         when (intent.getStringExtra("cmd")) {
-            "sync" -> SyncJob.schedule(context)
-            "fix" -> Log.i(TAG, "fix: ${CurrentLocation.find(context, maxAgeMillis = 0)}")
+            "sync" -> SyncJob.request(context, full = true, reason = "debug")
+            "quarter" -> SyncJob.request(context, full = false, reason = "debug quarter")
+            "fix" -> Log.i(TAG, "fix: ${CurrentLocation.find(context, maxAgeMillis = 0, gpsTimeoutMillis = 25_000)}")
             "sun" -> {
                 val lat = intent.getDoubleExtra("lat", 0.0)
                 val lon = intent.getDoubleExtra("lon", 0.0)
@@ -58,12 +58,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val base = intent.getIntExtra("port", 0)
                 val station = TidePorts.byId(context, base)?.relocated(id, name, lat, lon) ?: TidePort.flat(id, name, lat, lon)
                 val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
-                WatchLink.use(context, device) { link -> Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station)}") }
-            }
-            "tide" -> {
-                // Through the job: an upload outlasts what a broadcast may run.
-                WatchSync.setTargetPort(context, intent.getIntExtra("id", 0))
-                SyncJob.schedule(context)
+                WatchLink.use(context, device) { link -> Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station, ZoneRule.currentOffset())}") }
             }
             "rawwrite" -> {
                 val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }

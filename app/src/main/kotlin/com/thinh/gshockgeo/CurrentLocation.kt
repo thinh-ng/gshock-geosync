@@ -8,37 +8,47 @@ import android.location.LocationManager
 import android.location.LocationRequest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 import kotlin.coroutines.resume
 
 /** Where the phone is now: a recent fix when there is one, else Wi-Fi and cell, else GPS. */
 object CurrentLocation {
-    private const val RECENT_MILLIS = 60 * 60_000L
     private const val NETWORK_TIMEOUT_MILLIS = 20_000L
-    // A cold GPS start far from the last fix can take over a minute.
-    private const val GPS_TIMEOUT_MILLIS = 120_000L
 
-    @SuppressLint("MissingPermission")
-    suspend fun find(context: Context, maxAgeMillis: Long = RECENT_MILLIS): Location? {
+    /**
+     * Android may answer a background request with a location it already had, so an answer older than
+     * [maxAgeMillis] is used only when no source has a newer one.
+     */
+    suspend fun find(context: Context, maxAgeMillis: Long, gpsTimeoutMillis: Long): Location? {
         val manager = context.getSystemService(LocationManager::class.java)
+        fun isFresh(location: Location) = location.elapsedRealtimeAgeMillis <= maxAgeMillis
         return try {
-            recent(manager, maxAgeMillis)
-                ?: request(context, manager, LocationManager.NETWORK_PROVIDER, NETWORK_TIMEOUT_MILLIS)
-                ?: request(context, manager, LocationManager.GPS_PROVIDER, GPS_TIMEOUT_MILLIS)
+            newestKnown(manager)?.takeIf(::isFresh)?.let { return it }
+            val fromNetwork = request(context, manager, LocationManager.NETWORK_PROVIDER, NETWORK_TIMEOUT_MILLIS)
+            if (fromNetwork != null && isFresh(fromNetwork)) return fromNetwork
+            val fromGps = request(context, manager, LocationManager.GPS_PROVIDER, gpsTimeoutMillis)
+            listOfNotNull(fromNetwork, fromGps).maxByOrNull { it.elapsedRealtimeNanos }
         } catch (e: SecurityException) {
-            FileLog.i(context, "no location permission: $e")
+            FileLog.i("no location permission: $e")
             null
         }
     }
 
+    fun describe(location: Location) = String.format(
+        Locale.ROOT, "%.4f,%.4f from %s, accurate to %.0f m, %d s old",
+        location.latitude, location.longitude, location.provider, location.accuracy, location.elapsedRealtimeAgeMillis / 1000,
+    )
+
     @SuppressLint("MissingPermission")
-    private fun recent(manager: LocationManager, maxAgeMillis: Long): Location? =
-        manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }
-            .maxByOrNull { it.elapsedRealtimeNanos }
-            ?.takeIf { it.elapsedRealtimeAgeMillis <= maxAgeMillis }
+    private fun newestKnown(manager: LocationManager): Location? =
+        manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
 
     @SuppressLint("MissingPermission")
     private suspend fun request(context: Context, manager: LocationManager, provider: String, timeoutMillis: Long): Location? {
-        if (!manager.hasProvider(provider) || !manager.isProviderEnabled(provider)) return null
+        if (!manager.hasProvider(provider) || !manager.isProviderEnabled(provider)) {
+            FileLog.i("$provider location is off")
+            return null
+        }
         val location = withTimeoutOrNull(timeoutMillis) {
             suspendCancellableCoroutine<Location> { continuation ->
                 // getCurrentLocation gives up after 30 s, too soon for a cold GPS start.
@@ -53,7 +63,7 @@ object CurrentLocation {
                 manager.requestLocationUpdates(provider, request, context.mainExecutor, listener)
             }
         }
-        FileLog.i(context, "$provider fix: ${location?.let { "${it.latitude},${it.longitude}" } ?: "none"}")
+        if (location == null) FileLog.i("$provider location gave no answer in ${timeoutMillis / 1000} s")
         return location
     }
 }
