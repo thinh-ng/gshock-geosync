@@ -24,8 +24,10 @@ object CasioData {
             parseBytes(bytes).also { if (it.isNotEmpty()) copy.writeBytes(bytes) }
         }.onFailure { FileLog.i("$name from G-SHOCK MOVE: $it") }.getOrDefault(emptyList())
         if (fromApp.isNotEmpty()) return fromApp
-        FileLog.i("$name: saved copy ${if (copy.exists()) "used" else "missing"}")
-        return runCatching { parseBytes(copy.readBytes()) }.getOrDefault(emptyList())
+        return runCatching { parseBytes(copy.readBytes()) }
+            .onSuccess { FileLog.i("$name: ${it.size} rows from the saved copy") }
+            .onFailure { FileLog.i("$name saved copy: $it") }
+            .getOrDefault(emptyList())
     }
 
     private fun readFromApp(context: Context, name: String): ByteArray {

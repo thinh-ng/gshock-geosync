@@ -23,12 +23,13 @@ the official app.
   inland, the tide is flat.
 - **Station ids:** a station's id is derived from its contents (name, position, tide, time zone), above
   Casio's id range, so any change shows up as a new id and is uploaded again. An upload takes about 10 s.
-- **Home time:** G-SHOCK MOVE moves the watch's home time to the phone's time zone. The app checks the result
-  and corrects it when the watch is still in another zone, using the city Casio lists for the phone's zone. When
-  Casio has no such city, or its offset disagrees with Android's, home time is left to G-SHOCK MOVE.
+- **Home time:** G-SHOCK MOVE moves the watch's home time to the phone's time zone. The app checks the result and
+  corrects it when the watch is still in another zone, using the city Casio lists for the phone's zone. Where
+  Casio's table disagrees with Android (Urumqi is UTC+8 to Casio and UTC+6 to Android), the watch follows the
+  phone's clock.
 - **World time:** Vietnam (`SAIGON`) outside UTC+7, UTC in UTC+7.
-- **Daylight saving:** home time and the station carry Casio's daylight saving rule for the zone. A station in a zone without a usable Casio rule carries the phone's current
-  offset and is uploaded again when that changes.
+- **Daylight saving:** home time and the station carry Casio's daylight saving rule for the zone. Where Casio's rule
+  disagrees with Android, they carry the phone's current offset, and are sent again when that changes.
 - **City names on the watch:** the watch blanks the home and world names (shown as `???????`) whenever its time
   zones are written, so the app always writes both names back, and repairs blank ones it finds.
 
@@ -47,7 +48,8 @@ A full check also runs 30 s after the watch reconnects, 2 minutes after the time
 restart or an app update. The delays let G-SHOCK MOVE finish its own changes first.
 
 Each check uses the phone's latest location when it is less than 10 minutes old, else asks for one: Wi-Fi and cell
-first, then GPS. Android may answer a background request with an older location; the log shows its age. A check that finds no location still corrects the time zones and keeps the last city. A check that
+first, then GPS. Android may answer a background request with an older location; the log shows its age. A check
+that finds no location still corrects the time zones and keeps the last city. A check that
 fails on the watch is repeated after a minute, then at the next quarter.
 
 ## Requirements
@@ -71,6 +73,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 The release build is signed with the debug key, so it installs over a debug build and keeps its
 permissions. Use `assembleDebug` only for the `DebugReceiver` test hooks.
+
+Run the tests of the switching rules, without a phone or watch, with `./gradlew testDebugUnitTest`.
 
 `-PversionCode=<n> -PversionName=<name>` sets the version. Android rejects an update
 signed with a different key, so uninstall the app before switching between a build signed elsewhere and a local one.
@@ -98,7 +102,9 @@ stopped" means at least two checks in a row did not run.
 ## Protocol notes
 
 The watch protocol was worked out from the official app and confirmed on a GBX-100. All frames go to the
-Casio service `26eb000d-b012-49a8-b1f8-394fb2032b0f`; see [`WatchProtocol.kt`](app/src/main/kotlin/com/thinh/gshockgeo/WatchProtocol.kt), [`WatchSync.kt`](app/src/main/kotlin/com/thinh/gshockgeo/WatchSync.kt) and
+Casio service `26eb000d-b012-49a8-b1f8-394fb2032b0f`; see
+[`WatchProtocol.kt`](app/src/main/kotlin/com/thinh/gshockgeo/WatchProtocol.kt),
+[`WatchSync.kt`](app/src/main/kotlin/com/thinh/gshockgeo/WatchSync.kt) and
 [`TideTransfer.kt`](app/src/main/kotlin/com/thinh/gshockgeo/TideTransfer.kt).
 
 - Location (`0x24`): latitude and longitude as big-endian doubles. The watch reads them back little-endian,

@@ -61,7 +61,9 @@ class SyncJob : JobService() {
         super.onDestroy()
     }
 
-    private class Request(val full: Boolean, val reason: String, val notBefore: Long) {
+    enum class Action { SCHEDULE, QUEUE, SKIP }
+
+    class Request(val full: Boolean, val reason: String, val notBefore: Long) {
         /** This request, held back as long as [other] was: that delay is G-SHOCK MOVE's time to finish. */
         fun after(other: Request?) = if (other == null) this else Request(full, reason, maxOf(notBefore, other.notBefore))
 
@@ -92,16 +94,29 @@ class SyncJob : JobService() {
          * check waits for it to finish. A job past its time may be starting right now, so it counts as running.
          * A quarter check is dropped when any other check is running or due.
          */
+        fun decide(running: Boolean, pending: Request?, request: Request, now: Long): Action {
+            val busy = running || pending != null && pending.notBefore <= now
+            return when {
+                busy && request.full -> Action.QUEUE
+                busy || pending != null && !request.full -> Action.SKIP
+                else -> Action.SCHEDULE
+            }
+        }
+
         fun request(context: Context, full: Boolean, reason: String, delayMillis: Long = 0) {
             synchronized(lock) {
                 val now = System.currentTimeMillis()
                 val request = Request(full, reason, now + delayMillis)
                 val pending = context.getSystemService(JobScheduler::class.java).getPendingJob(JOB_ID)?.let { Request.from(it.extras) }
-                val busy = running || pending != null && pending.notBefore <= now
-                when {
-                    busy && full -> queued = request.after(queued)
-                    busy || pending != null && !full -> FileLog.i("$reason check skipped, another is running or due")
-                    else -> schedule(context, request.after(pending))
+                when (decide(running, pending, request, now)) {
+                    Action.QUEUE -> {
+                        FileLog.i("$reason check waits for the one running or due")
+                        queued = request.after(queued)
+                        // The queue dies with the process; this survives it.
+                        WatchSync.requireSync(context)
+                    }
+                    Action.SKIP -> FileLog.i("$reason check skipped, another is running or due")
+                    Action.SCHEDULE -> schedule(context, request.after(pending))
                 }
             }
         }

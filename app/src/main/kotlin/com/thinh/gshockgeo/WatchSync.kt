@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import android.location.Location
 import kotlinx.coroutines.CancellationException
 import java.time.ZoneId
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -18,8 +17,9 @@ object WatchSync {
     private const val PREFS = "sync"
     // The watch shows whole minutes; at 21°N, 30 km east or west moves sunrise about 1 minute.
     private const val MIN_SUN_SHIFT_MINUTES = 2.0
-    // G-SHOCK MOVE writes its own fix, metres away from ours; that is still the same place.
-    private const val SAME_PLACE_MINUTES = 0.5
+    // G-SHOCK MOVE writes its own fix, metres away from ours. Compared by distance: in polar day or night
+    // there is no sunrise to compare.
+    private const val SAME_PLACE_METERS = 5_000f
     // Stations are sparse: some beach towns' nearest station is 80 km up the coast.
     private const val PORT_RADIUS_METERS = 100_000f
     private const val NO_PORT = 0
@@ -47,7 +47,8 @@ object WatchSync {
         var changed = false
         val current = target(context)
         val shift = current?.let { SunTimes.shiftMinutes(it.latitude, it.longitude, here.latitude, here.longitude) }
-        if (shift == null || shift >= MIN_SUN_SHIFT_MINUTES) {
+        val samePlace = current != null && current.distanceTo(here) < SAME_PLACE_METERS
+        if (shift == null || shift >= MIN_SUN_SHIFT_MINUTES && !samePlace) {
             FileLog.i("new sun location, shift ${shift?.let { "%.1f".format(it) } ?: "n/a"} min")
             context.prefs().writeLocation("target", here)
             changed = true
@@ -115,7 +116,7 @@ object WatchSync {
         val location = target(context)
         val station = station(context)
         val home = CasioZones.find(context)
-        if (home == null) FileLog.i("no usable Casio city for ${TimeZone.getDefault().id}, home time is left to G-SHOCK MOVE")
+        if (home == null) FileLog.i("no Casio city for ${TimeZone.getDefault().id}, home time is left to G-SHOCK MOVE")
         val changes = mutableListOf<String>()
         val ok = try {
             WatchLink.use(context, device) { link ->
@@ -144,6 +145,9 @@ object WatchSync {
         if (reason != RETRY) SyncJob.request(context, full = true, reason = RETRY, delayMillis = RETRY_DELAY_MILLIS)
     }
 
+    /** Makes the next check read the watch, whichever check that is. */
+    fun requireSync(context: Context) = context.prefs().edit().putBoolean("needs_sync", true).apply()
+
     fun onFailure(context: Context, reason: String, cause: Exception) = finish(context, reason, "error: $cause", "before the watch was read")
 
     private fun finish(context: Context, reason: String, verdict: String, place: String) {
@@ -165,32 +169,12 @@ object WatchSync {
 
     private fun stationZone(context: Context) = CasioZones.find(context)?.zone ?: ZoneRule.currentOffset()
 
-    /** What the watch holds, read without a time write: a time write on its own erases the location. */
-    private class Clock(val dstState: ByteArray, val homeName: ByteArray, val worldName: ByteArray, val location: Pair<Double, Double>?) {
-        // City ids sit at bytes 5-6 and 7-8: `1d 00 01 02 02 5a 76 00 00 ff ...`.
-        val homeId = cityId(5)
-        val worldId = cityId(7)
-        val homeNamed = homeName.drop(2).any { it != 0xFF.toByte() && it != 0.toByte() }
-
-        private fun cityId(at: Int) = (dstState[at].toInt() and 0xFF) or ((dstState[at + 1].toInt() and 0xFF) shl 8)
-
-        override fun toString() = "home $homeId ${text(homeName)}, world $worldId ${text(worldName)}, location $location"
-
-        private fun text(name: ByteArray) =
-            name.drop(2).takeWhile { it != 0.toByte() }.joinToString("") { if (it in 32..126) it.toInt().toChar().toString() else "?" }
-    }
-
     /**
      * Location and both time slots, in the official app's order: 1D, 1E, 24, 1F, time. The watch blanks both
      * names (`ff`, shown as ???) on a 1D/1E write and drops a lone 24, so every frame is written every time.
      */
     private suspend fun syncClock(link: WatchLink, home: WatchCity?, world: WatchCity, location: Location?, changes: MutableList<String>): Boolean {
-        val worldName = WatchProtocol.nameFrame(WatchProtocol.WORLD_TIME, world.name)
-        fun differences(clock: Clock) = listOfNotNull(
-            "home time".takeIf { !clock.homeNamed || home != null && clock.homeId != home.id },
-            "world time".takeIf { clock.worldId != world.id || !clock.worldName.contentEquals(worldName) },
-            "location".takeIf { !isHeld(location, clock.location) },
-        )
+        fun differences(clock: WatchClock) = clock.differences(home, world, isHeld(location, clock.location))
         val before = link.readClock() ?: return false
         val wrong = differences(before)
         if (wrong.isEmpty()) return true
@@ -198,23 +182,15 @@ object WatchSync {
         val homeZone = home?.zoneFrame(WatchProtocol.HOME_TIME) ?: link.readHomeZone() ?: return false
         val keepHomeName = before.homeNamed && (home == null || before.homeId == home.id)
         val homeName = if (keepHomeName) before.homeName
-        else WatchProtocol.nameFrame(WatchProtocol.HOME_TIME, home?.name ?: zoneCityName(ZoneId.systemDefault()))
-        val homeId = home?.id ?: before.homeId
-        link.write(before.dstState.copyOf().also {
-            // Byte 3 is home's daylight saving state: 2 is automatic, 3 is automatic and on now.
-            if (home != null) it[3] = if (home.zone.dstRule != 0 && TimeZone.getDefault().inDaylightTime(Date())) 3 else 2
-            it[5] = homeId.toByte()
-            it[6] = (homeId shr 8).toByte()
-            it[7] = world.id.toByte()
-            it[8] = (world.id shr 8).toByte()
-        })
+        else WatchProtocol.nameFrame(WatchProtocol.HOME_TIME, home?.name ?: CityName.ofZone(TimeZone.getDefault()))
+        link.write(before.dstStateFor(home, world, TimeZone.getDefault(), System.currentTimeMillis()))
         link.write(homeZone)
         link.write(world.zoneFrame(WatchProtocol.WORLD_TIME))
         // The time write below erases a location that is not written again.
         val position = location?.let { it.latitude to it.longitude } ?: before.location
         position?.let { (lat, lon) -> link.write(WatchProtocol.locationFrame(lat, lon)) }
         link.write(homeName)
-        link.write(worldName)
+        link.write(world.nameFrame(WatchProtocol.WORLD_TIME))
         link.write(WatchProtocol.timeFrame())
         val after = link.readClock() ?: return false
         FileLog.i("watch now $after")
@@ -222,16 +198,14 @@ object WatchSync {
         return differences(after).isEmpty()
     }
 
-    /** "Asia/Shanghai" -> "SHANGHAI", as G-SHOCK MOVE names home time. */
-    private fun zoneCityName(zone: ZoneId) = CityName.toWatchText(zone.id.substringAfterLast('/').replace('_', ' '))
-
-    private suspend fun WatchLink.readClock(): Clock? {
+    /** Read without a time write: a time write on its own erases the location. */
+    private suspend fun WatchLink.readClock(): WatchClock? {
         val dstState = read(byteArrayOf(WatchProtocol.CLASS_DST_STATE)) ?: return null
         if (dstState.size < 9) return null.also { FileLog.i("unexpected DST state ${dstState.hex()}") }
         val homeName = read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME)) ?: return null
         val worldName = read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME)) ?: return null
         val location = read(byteArrayOf(WatchProtocol.CLASS_LOCATION, WatchProtocol.HOME_TIME)) ?: return null
-        return Clock(dstState, homeName, worldName, WatchProtocol.parseLocation(location))
+        return WatchClock(dstState, homeName, worldName, WatchProtocol.parseLocation(location))
     }
 
     /**
@@ -252,7 +226,10 @@ object WatchSync {
     }
 
     private fun isHeld(wanted: Location?, stored: Pair<Double, Double>?) = wanted == null ||
-        stored != null && SunTimes.shiftMinutes(stored.first, stored.second, wanted.latitude, wanted.longitude) < SAME_PLACE_MINUTES
+        stored != null && distanceMeters(stored.first, stored.second, wanted) < SAME_PLACE_METERS
+
+    private fun distanceMeters(lat: Double, lon: Double, to: Location): Float =
+        FloatArray(1).also { Location.distanceBetween(lat, lon, to.latitude, to.longitude, it) }[0]
 
     private fun Context.prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

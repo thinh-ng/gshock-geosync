@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Location
 import java.text.Normalizer
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Names a location after the city around it, from GeoNames' cities of 15,000+ people bundled in assets,
@@ -49,6 +50,9 @@ object CityName {
     }
 
     // The watch font has no diacritics or lower case. "Đà Nẵng" -> "DA NANG".
+    /** "Asia/Shanghai" -> "SHANGHAI", as G-SHOCK MOVE names home time. */
+    fun ofZone(zone: TimeZone): String = toWatchText(zone.id.substringAfterLast('/').replace('_', ' '))
+
     fun toWatchText(name: String): String =
         Normalizer.normalize(name.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")

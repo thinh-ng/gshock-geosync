@@ -23,11 +23,12 @@ object CurrentLocation {
         val manager = context.getSystemService(LocationManager::class.java)
         fun isFresh(location: Location) = location.elapsedRealtimeAgeMillis <= maxAgeMillis
         return try {
-            newestKnown(manager)?.takeIf(::isFresh)?.let { return it }
+            val known = newestKnown(manager)
+            if (known != null && isFresh(known)) return known
             val fromNetwork = request(context, manager, LocationManager.NETWORK_PROVIDER, NETWORK_TIMEOUT_MILLIS)
             if (fromNetwork != null && isFresh(fromNetwork)) return fromNetwork
             val fromGps = request(context, manager, LocationManager.GPS_PROVIDER, gpsTimeoutMillis)
-            listOfNotNull(fromNetwork, fromGps).maxByOrNull { it.elapsedRealtimeNanos }
+            listOfNotNull(known, fromNetwork, fromGps).maxByOrNull { it.elapsedRealtimeNanos }
         } catch (e: SecurityException) {
             FileLog.i("no location permission: $e")
             null

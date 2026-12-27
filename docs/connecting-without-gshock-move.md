@@ -15,20 +15,10 @@ public. Connecting to the paired device directly uses the public type and times 
 The scan can filter on the paired address, the name `CASIO GBX-100` or the service
 `00001804-0000-1000-8000-00805f9b34fb`. It needs the `BLUETOOTH_SCAN` permission, which GeoSync does not request.
 
-## Test result
+## What is not verified
 
-G-SHOCK MOVE was force-stopped on a Samsung SM-A556E with Android 17, and a debug build scanned for the watch:
-
-```
-Step                                        Result
-------------------------------------------  -----------------
-Scan hears the watch                        0.4 s
-Connect to the scan result                  0.7 s
-Read city name, time zones and location     correct values
-Start G-SHOCK MOVE again                    it reconnected
-```
-
-The test ran once, seconds after the watch lost its previous connection. It did not cover:
+With G-SHOCK MOVE stopped, a scan finds the watch, and GeoSync connects and reads its city name, time zones and
+location. These are untested:
 
 - reconnecting after hours apart, when the watch may advertise less often or stop
 - keeping the connection open all day, and its battery use on the watch and phone
