@@ -11,8 +11,8 @@ android {
         applicationId = "com.thinh.gshockgeo"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("versionName").getOrElse("0.1")
     }
 
     buildTypes {

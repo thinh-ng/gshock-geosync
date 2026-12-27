@@ -59,6 +59,9 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 The release build is signed with the debug key, so it installs over a debug build and keeps its
 permissions. Use `assembleDebug` only for the `DebugReceiver` test hooks.
 
+`-PversionCode=<n> -PversionName=<name>` sets the version; the default is 1 and 0.1. Android rejects an update
+signed with a different key, so uninstall the app before switching between a build signed elsewhere and a local one.
+
 The app has no launcher entry and no screen. Start its setup once after the first install, and allow location
 **all the time** and nearby devices:
 
