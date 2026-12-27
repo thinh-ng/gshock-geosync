@@ -54,8 +54,9 @@ fails on the watch is repeated after a minute, then at the next quarter.
 
 - Android 13 or later.
 - A Casio GBX-100 paired with the **G-SHOCK MOVE** app, which must keep the watch connected. This app syncs
-  over that connection; while the watch is not connected, changes wait for the next reconnect. The app cannot
-  replace G-SHOCK MOVE: with it stopped, the app's own connection to the watch times out.
+  over that connection; while the watch is not connected, changes wait for the next reconnect. The app does not
+  open a connection itself. That needs a Bluetooth scan first: the watch connects through the address type in its
+  scan result, and times out through the one in Android's pairing record.
 - The tide station and time zone tables are read from G-SHOCK MOVE's installed APK, found by file name, and
   private copies are kept on the phone, so a later Casio update or uninstall does not remove them. This repo does
   not include Casio's data.

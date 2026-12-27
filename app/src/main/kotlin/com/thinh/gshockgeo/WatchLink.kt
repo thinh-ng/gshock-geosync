@@ -131,8 +131,8 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
 
     companion object {
         /**
-         * The watch, through the link G-SHOCK MOVE holds. Null without that link: on tested phones a
-         * connection from this app goes through the bonded record, whose address type never connects.
+         * The watch, through the link G-SHOCK MOVE holds. Null without that link: opening one from
+         * here needs a scan first, because the bonded record's address type never connects.
          */
         fun findWatch(context: Context): BluetoothDevice? =
             context.getSystemService(BluetoothManager::class.java).getConnectedDevices(BluetoothProfile.GATT)
