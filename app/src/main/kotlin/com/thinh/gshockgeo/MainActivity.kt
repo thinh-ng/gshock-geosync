@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-        setContent { AppFrame(model, openBluetooth = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, shareLog = ::shareLog) }
+        setContent { AppFrame(model, openBluetooth = ::openBluetooth, shareLog = ::shareLog) }
         // Opening the app also restarts the checks after a force stop.
         CheckAlarm.scheduleNext(this)
         if (savedInstanceState == null) askPermissions()
@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun openBluetooth() = startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
     /** Through Downloads: another app cannot open a file in this app's own folder. */
     private fun shareLog() {
         val file = ContentValues().apply {
@@ -53,7 +55,9 @@ class MainActivity : ComponentActivity() {
         }
         val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, file) ?: return
         contentResolver.openOutputStream(uri)?.use { it.write(FileLog.readAll().toByteArray()) }
-        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+        val share = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(share, null))
     }
@@ -61,9 +65,11 @@ class MainActivity : ComponentActivity() {
     private fun askPermissions() {
         when {
             foreground.any { !granted(it) } -> requestPermissions(foreground, FOREGROUND)
+
             // Android only offers "Allow all the time" as a separate, later request.
             !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ->
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), BACKGROUND)
+
             else -> if (AppSettings.autoSync(this)) SyncJob.request(this, full = false, reason = "app opened")
         }
     }

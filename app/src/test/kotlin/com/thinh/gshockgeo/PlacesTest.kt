@@ -6,17 +6,18 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 class PlacesTest {
     private val cities = File("src/main/assets/cities.tsv").useLines { Cities.parse(it) }
     private val winter = Instant.parse("2026-12-28T00:00:00Z")
 
-    private fun near(lat: Double, lon: Double, zone: String) = Cities.near(cities, lat, lon, ZoneId.of(zone), winter)?.name
+    private fun near(lat: Double, lon: Double, zone: String) =
+        Cities.near(cities, lat, lon, ZoneId.of(zone), winter)?.name
 
     @Test fun `every city has a zone Java knows and a name the watch can show`() {
         for (zone in cities.map { it.zone }.distinct()) ZoneId.of(zone)
@@ -29,6 +30,7 @@ class PlacesTest {
     @Test fun `the city near a border is on the phone's clock`() {
         // On the Paraguay-Argentina border: Encarnacion and Posadas face each other, one hour apart in winter time.
         val july = Instant.parse("2023-07-01T00:00:00Z")
+
         fun city(zone: String) = Cities.near(cities, -27.35, -55.88, ZoneId.of(zone), july)?.country
         assertEquals("AR", city("America/Argentina/Buenos_Aires"))
         assertEquals("PY", city("America/Asuncion"))
@@ -65,7 +67,10 @@ class PlacesTest {
 
     @Test fun `spring tides come at new and full moon`() {
         val curve = curve("M2" to 1.0, "S2" to 0.5)
-        fun range(day: String) = Instant.parse(day).let { d -> (0..150).map { curve.height(d.plus(it * 10L, ChronoUnit.MINUTES)) }.let { it.max() - it.min() } }
+
+        fun range(day: String) = Instant.parse(day).let { d ->
+            (0..150).map { curve.height(d.plus(it * 10L, ChronoUnit.MINUTES)) }.let { it.max() - it.min() }
+        }
         assertTrue(range("2026-08-12T12:00:00Z") > 2.7)
         assertTrue(range("2026-08-20T00:00:00Z") < 1.6)
     }
@@ -80,27 +85,39 @@ class PlacesTest {
 class StepLogTest {
     private fun payload(steps: List<Int>, calories: List<Int>, total: Int, hour: Int): ByteArray {
         fun word(v: Int) = listOf(v and 0xFF, v shr 8 and 0xFF)
-        val body = listOf(26, 12, 28, hour, 20) + word(total and 0xFFFF) + word(total ushr 16) + word(300) + listOf(0, 0, 0, 0, 0) +
-            listOf(4) + word(steps.size * 2) + steps.flatMap(::word) + listOf(5) + word(calories.size * 2) + calories.flatMap(::word)
+        val body =
+            listOf(26, 12, 28, hour, 20) + word(total and 0xFFFF) + word(total ushr 16) + word(300) +
+                listOf(0, 0, 0, 0, 0) +
+                listOf(4) + word(steps.size * 2) + steps.flatMap(::word) + listOf(5) + word(calories.size * 2) +
+                calories.flatMap(::word)
         return (word(body.size) + body).map { it.inv().toByte() }.toByteArray()
     }
 
     private val local = LocalDateTime.of(2026, 12, 28, 10, 21)
 
     @Test fun `hours run back from the time in the header`() {
-        val report = StepLog.parse(payload(listOf(500, 0xFFFE, 700), listOf(20, 255, 30), 1_500, 10), local, local.minusHours(7))!!
+        val report = StepLog.parse(
+            payload(listOf(500, 0xFFFE, 700), listOf(20, 255, 30), 1_500, 10),
+            local,
+            local.minusHours(7),
+        )!!
         assertEquals(1_500, report.stepsToday)
         assertEquals(300, report.caloriesToday)
-        assertEquals(listOf(
-            StepHour(LocalDateTime.of(2026, 12, 28, 9, 0), 500, 20), StepHour(LocalDateTime.of(2026, 12, 28, 8, 0), 0, 0),
-            StepHour(LocalDateTime.of(2026, 12, 28, 7, 0), 700, 30),
-        ), report.hours)
+        assertEquals(
+            listOf(
+                StepHour(LocalDateTime.of(2026, 12, 28, 9, 0), 500, 20),
+                StepHour(LocalDateTime.of(2026, 12, 28, 8, 0), 0, 0),
+                StepHour(LocalDateTime.of(2026, 12, 28, 7, 0), 700, 30),
+            ),
+            report.hours,
+        )
     }
 
     @Test fun `a header in UTC is moved to local time`() =
         assertEquals(10, StepLog.parse(payload(listOf(1), listOf(1), 1, 3), local, local.minusHours(7))!!.at.hour)
 
-    @Test fun `no steps today is not a huge number`() = assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 10), local, local)!!.stepsToday)
+    @Test fun `no steps today is not a huge number`() =
+        assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 10), local, local)!!.stepsToday)
 
     @Test fun `short or impossible data is refused`() {
         assertNull(StepLog.parse(ByteArray(5), local, local))

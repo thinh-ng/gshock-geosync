@@ -1,11 +1,11 @@
 package com.thinh.gshockgeo
 
 import android.bluetooth.BluetoothGattCharacteristic
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * Uploads a tide port and selects it, the way G-SHOCK MOVE does (WatchDataWriter.writeTideData):
@@ -16,10 +16,22 @@ object TideTransfer {
     private const val CMD_START: Byte = 0x00
     private const val CMD_ABORT: Byte = 0x03
     private const val CMD_END: Byte = 0x04
+    private const val CONVOY_START: Byte = 0x00
     private const val CONVOY_DATA: Byte = 0x05
+    private val CONVOY_PARAMS = listOf<Byte>(0x02, 0x06)
+    private const val ACCEPTED: Byte = 0x00
+    private const val CHUNK_OVERHEAD = 4
+    private const val ACCEPT_MILLIS = 5_000L
+    private const val STORE_MILLIS = 70_000L
+
     // The official app waits 400 ms between chunks; faster writes were not tried.
     private const val CHUNK_GAP_MILLIS = 400L
     private val SETTINGS_REQUEST = byteArrayOf(WatchProtocol.CLASS_TIDE, WatchProtocol.TIDE_SETTINGS_UNIT)
+
+    suspend fun isSelected(link: WatchLink, portId: Int): Boolean {
+        val settings = link.read(SETTINGS_REQUEST) ?: return false
+        return isSelected(settings, portId)
+    }
 
     suspend fun upload(link: WatchLink, port: TidePort, zone: ZoneRule): Boolean {
         val settings = link.read(SETTINGS_REQUEST)
@@ -45,39 +57,46 @@ object TideTransfer {
         return after != null && isSelected(after, port.id)
     }
 
-    fun isSelected(settings: ByteArray, portId: Int) =
+    private fun isSelected(settings: ByteArray, portId: Int) =
         settings.size >= 7 && settings[2] == WatchProtocol.TIDE_SOURCE_APP_PORT && portId(settings) == portId
 
     private suspend fun sendRecord(link: WatchLink, record: ByteArray): Boolean {
         link.drain(WatchProtocol.CONVOY)
         link.drain(WatchProtocol.DATA_REQUEST)
-        link.write(WatchProtocol.DATA_REQUEST, transaction(CMD_START, record.size), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-
-        val start = link.awaitNotification(WatchProtocol.CONVOY, 5_000) { it[0] == 0x00.toByte() }
-        if (start == null || start.size < 2 || start[1] != 0x00.toByte()) {
-            FileLog.i("watch refused the transfer: ${start?.hex()}")
-            return false
-        }
-        val params = link.awaitNotification(WatchProtocol.CONVOY, 5_000) { it[0] == 0x02.toByte() || it[0] == 0x06.toByte() }
-        if (params == null || params.size < 3) {
-            FileLog.i("no transfer parameters: ${params?.hex()}")
-            return false
-        }
-        val mtu = ByteBuffer.wrap(params, 1, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
-        val chunkSize = mtu - 4
-        if (chunkSize <= 0) {
-            FileLog.i("unusable mtu $mtu")
-            return false
-        }
-        FileLog.i("uploading ${record.size} bytes, mtu $mtu, chunk $chunkSize")
-
+        link.send(CMD_START, record.size)
+        val chunkSize = awaitChunkSize(link) ?: return false
+        FileLog.i("uploading ${record.size} bytes, chunk $chunkSize")
         for (offset in record.indices step chunkSize) {
             val chunk = record.copyOfRange(offset, minOf(offset + chunkSize, record.size))
-            link.write(WatchProtocol.CONVOY, byteArrayOf(CONVOY_DATA) + chunk, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+            val frame = byteArrayOf(CONVOY_DATA) + chunk
+            link.write(WatchProtocol.CONVOY, frame, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
             delay(CHUNK_GAP_MILLIS)
         }
+        return awaitEnd(link)
+    }
 
-        val end = link.awaitNotification(WatchProtocol.DATA_REQUEST, 70_000) {
+    /** Waits until the watch accepts the transfer; null when it does not. */
+    private suspend fun awaitChunkSize(link: WatchLink): Int? {
+        val start = link.awaitNotification(WatchProtocol.CONVOY, ACCEPT_MILLIS) { it[0] == CONVOY_START }
+        if (start == null || start.size < 2 || start[1] != ACCEPTED) {
+            FileLog.i("watch refused the transfer: ${start?.hex()}")
+            return null
+        }
+        val params = link.awaitNotification(WatchProtocol.CONVOY, ACCEPT_MILLIS) { it[0] in CONVOY_PARAMS }
+        if (params == null || params.size < 3) {
+            FileLog.i("no transfer parameters: ${params?.hex()}")
+            return null
+        }
+        val mtu = ByteBuffer.wrap(params, 1, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+        if (mtu <= CHUNK_OVERHEAD) {
+            FileLog.i("unusable mtu $mtu")
+            return null
+        }
+        return mtu - CHUNK_OVERHEAD
+    }
+
+    private suspend fun awaitEnd(link: WatchLink): Boolean {
+        val end = link.awaitNotification(WatchProtocol.DATA_REQUEST, STORE_MILLIS) {
             it.size >= 2 && it[0] == CMD_END && it[1] == WatchProtocol.CATEGORY_TIDE
         }
         if (end == null) {
@@ -85,28 +104,36 @@ object TideTransfer {
             return false
         }
         FileLog.i("watch confirmed upload: ${end.hex()}")
-        link.write(WatchProtocol.DATA_REQUEST, transaction(CMD_END, 0), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+        link.send(CMD_END)
         return true
     }
 
     /** Closes an open transaction so the next attempt is not refused; runs even when the job was cancelled. */
     private suspend fun abort(link: WatchLink) = withContext(NonCancellable) {
-        runCatching {
-            link.write(WatchProtocol.DATA_REQUEST, transaction(CMD_ABORT, 0), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-        }.onFailure { FileLog.i("abort failed: $it") }
+        runCatching { link.send(CMD_ABORT) }.onFailure { FileLog.i("abort failed: $it") }
     }
 
-    /** [cmd][category 0x23][length, 24-bit little-endian] */
-    private fun transaction(cmd: Byte, length: Int) = byteArrayOf(
-        cmd, WatchProtocol.CATEGORY_TIDE, length.toByte(), (length shr 8).toByte(), (length shr 16).toByte(),
-    )
+    /** `<command> <category 0x23> <length, 24-bit little-endian>` */
+    private suspend fun WatchLink.send(command: Byte, length: Int = 0) {
+        val frame = byteArrayOf(
+            command,
+            WatchProtocol.CATEGORY_TIDE,
+            length.toByte(),
+            (length shr 8).toByte(),
+            (length shr 16).toByte(),
+        )
+        write(WatchProtocol.DATA_REQUEST, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+    }
 
     /** Keeps the watch's own bytes and switches the source to "app port" with the new id (`2e 02 04 06 07 c7 09 00`). */
-    private fun selectPort(current: ByteArray, id: Int): ByteArray = current.copyOf().also {
-        it[2] = WatchProtocol.TIDE_SOURCE_APP_PORT
-        it[5] = id.toByte()
-        it[6] = (id shr 8).toByte()
+    private fun selectPort(current: ByteArray, id: Int): ByteArray {
+        val settings = current.copyOf()
+        settings[2] = WatchProtocol.TIDE_SOURCE_APP_PORT
+        settings[5] = id.toByte()
+        settings[6] = (id shr 8).toByte()
+        return settings
     }
 
-    private fun portId(settings: ByteArray): Int = (settings[5].toInt() and 0xFF) or ((settings[6].toInt() and 0xFF) shl 8)
+    private fun portId(settings: ByteArray): Int =
+        (settings[5].toInt() and 0xFF) or ((settings[6].toInt() and 0xFF) shl 8)
 }

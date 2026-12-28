@@ -14,7 +14,12 @@ import kotlin.math.sin
  * Agency's list) and the clock their phases refer to are assumptions: Casio documents neither, and the curve
  * has not been compared with the watch yet.
  */
-class TideCurve(private val mean: Double, private val amplitudes: List<Double>, private val phases: List<Double>, private val phaseHours: Int) {
+class TideCurve(
+    private val mean: Double,
+    private val amplitudes: List<Double>,
+    private val phases: List<Double>,
+    private val phaseHours: Int,
+) {
     class Extreme(val at: Instant, val high: Boolean)
 
     fun height(at: Instant): Double {
@@ -30,19 +35,25 @@ class TideCurve(private val mean: Double, private val amplitudes: List<Double>, 
     }
 
     fun extremes(from: Instant, to: Instant): List<Extreme> {
-        val times = generateSequence(from.minusSeconds(STEP_SECONDS)) { it.plusSeconds(STEP_SECONDS) }.takeWhile { it <= to.plusSeconds(STEP_SECONDS) }.toList()
-        return times.map(::height).windowed(3).mapIndexedNotNull { i, (before, here, after) ->
+        // One step more on each side, so a turn at the very start or end is seen.
+        val times = generateSequence(from.minusSeconds(STEP_SECONDS)) { it.plusSeconds(STEP_SECONDS) }
+            .takeWhile { it <= to.plusSeconds(STEP_SECONDS) }
+            .toList()
+        val turns = times.map(::height).windowed(3).mapIndexedNotNull { i, (before, here, after) ->
+            val at = times[i + 1]
             when {
-                here > before && here >= after -> Extreme(times[i + 1], high = true)
-                here < before && here <= after -> Extreme(times[i + 1], high = false)
+                here > before && here >= after -> Extreme(at, high = true)
+                here < before && here <= after -> Extreme(at, high = false)
                 else -> null
             }
-        }.filter { it.at >= from && it.at < to }
+        }
+        return turns.filter { it.at >= from && it.at < to }
     }
 
     /** Mean longitudes in degrees: moon, sun, moon's perigee, moon's node, sun's perigee; and the hour angle. */
     private class Sky(hours: Double) {
         private val centuries = hours / (24 * 36525)
+
         // J2000 is a noon, and the hour angle counts from midnight.
         val t = (15 * hours + 180).mod(360.0)
         val s = 218.3164477 + 481267.88123421 * centuries
@@ -54,12 +65,21 @@ class TideCurve(private val mean: Double, private val amplitudes: List<Double>, 
 
     private data class Node(val factor: Double, val shift: Double) {
         operator fun times(other: Node) = Node(factor * other.factor, shift + other.shift)
+
         fun pow(n: Double) = Node(factor.pow(n), shift * n)
+
         fun reversed() = Node(factor, -shift)
     }
 
     private class Constituent(
-        val name: String, val t: Int, val s: Int, val h: Int, val p: Int, val p1: Int, val constant: Int, val node: (Sky) -> Node,
+        val name: String,
+        val t: Int,
+        val s: Int,
+        val h: Int,
+        val p: Int,
+        val p1: Int,
+        val constant: Int,
+        val node: (Sky) -> Node,
     ) {
         fun argument(sky: Sky) = t * sky.t + s * sky.s + h * sky.h + p * sky.p + p1 * sky.p1 + constant
     }
@@ -69,22 +89,40 @@ class TideCurve(private val mean: Double, private val amplitudes: List<Double>, 
         private val J2000: Instant = Instant.parse("2000-01-01T12:00:00Z")
 
         private fun sinDeg(d: Double) = sin(d * PI / 180)
+
         private fun cosDeg(d: Double) = cos(d * PI / 180)
 
         // The moon's 18.6-year cycle changes each constituent's size and timing.
-        private fun series(n: Double, f0: Double, f1: Double, f2: Double, f3: Double, u1: Double, u2: Double, u3: Double) = Node(
+        private fun series(
+            n: Double,
+            f0: Double,
+            f1: Double,
+            f2: Double,
+            f3: Double,
+            u1: Double,
+            u2: Double,
+            u3: Double,
+        ) = Node(
             f0 + f1 * cosDeg(n) + f2 * cosDeg(2 * n) + f3 * cosDeg(3 * n),
             u1 * sinDeg(n) + u2 * sinDeg(2 * n) + u3 * sinDeg(3 * n),
         )
 
         private fun none(sky: Sky) = Node(1.0, 0.0)
+
         private fun mm(sky: Sky) = series(sky.n, 1.0, -0.1300, 0.0013, 0.0, 0.0, 0.0, 0.0)
+
         private fun mf(sky: Sky) = series(sky.n, 1.0429, 0.4135, -0.0040, 0.0, -23.74, 2.68, -0.38)
+
         private fun o1(sky: Sky) = series(sky.n, 1.0089, 0.1871, -0.0147, 0.0014, 10.80, -1.34, 0.19)
+
         private fun k1(sky: Sky) = series(sky.n, 1.0060, 0.1150, -0.0088, 0.0006, -8.86, 0.68, -0.07)
+
         private fun j1(sky: Sky) = series(sky.n, 1.0129, 0.1676, -0.0170, 0.0016, -12.94, 1.34, -0.19)
+
         private fun oo1(sky: Sky) = series(sky.n, 1.1027, 0.6504, 0.0317, -0.0014, -36.68, 4.02, -0.57)
+
         private fun m2(sky: Sky) = series(sky.n, 1.0004, -0.0373, 0.0002, 0.0, -2.14, 0.0, 0.0)
+
         private fun k2(sky: Sky) = series(sky.n, 1.0241, 0.2863, 0.0083, -0.0015, -17.74, 0.68, -0.04)
 
         private fun m1(sky: Sky): Node {
@@ -95,8 +133,10 @@ class TideCurve(private val mean: Double, private val amplitudes: List<Double>, 
 
         private fun l2(sky: Sky): Node {
             val (p, n) = sky.p to sky.n
-            val x = 1 - 0.2505 * cosDeg(2 * p) - 0.1102 * cosDeg(2 * p - n) - 0.0156 * cosDeg(2 * p - 2 * n) - 0.0370 * cosDeg(n)
-            val y = -0.2505 * sinDeg(2 * p) - 0.1102 * sinDeg(2 * p - n) - 0.0156 * sinDeg(2 * p - 2 * n) - 0.0370 * sinDeg(n)
+            val x = 1 - 0.2505 * cosDeg(2 * p) - 0.1102 * cosDeg(2 * p - n) -
+                0.0156 * cosDeg(2 * p - 2 * n) - 0.0370 * cosDeg(n)
+            val y = -0.2505 * sinDeg(2 * p) - 0.1102 * sinDeg(2 * p - n) -
+                0.0156 * sinDeg(2 * p - 2 * n) - 0.0370 * sinDeg(n)
             return Node(hypot(x, y), Math.toDegrees(atan2(y, x)))
         }
 

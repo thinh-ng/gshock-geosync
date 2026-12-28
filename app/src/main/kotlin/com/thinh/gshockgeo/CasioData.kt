@@ -1,6 +1,7 @@
 package com.thinh.gshockgeo
 
 import android.content.Context
+import android.content.pm.PackageManager
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -25,21 +26,37 @@ object CasioData {
      */
     fun <T> table(context: Context, name: String, copyName: String, parse: (Sequence<String>) -> List<T>): List<T> {
         val copy = File(context.filesDir, copyName)
+
         fun parseBytes(bytes: ByteArray): List<T> = bytes.inputStream().bufferedReader(Charsets.UTF_8).useLines(parse)
-        val fromApp = runCatching {
+        try {
             val bytes = readFromApp(context, name)
-            parseBytes(bytes).also { if (it.isNotEmpty()) copy.writeBytes(bytes) }
-        }.onFailure { FileLog.i("$name from G-SHOCK MOVE: $it") }.getOrDefault(emptyList())
-        if (fromApp.isNotEmpty()) return fromApp
-        return runCatching { parseBytes(copy.readBytes()) }
-            .onSuccess { FileLog.i("$name: ${it.size} rows from the saved copy") }
-            .onFailure { FileLog.i("$name saved copy: $it") }
-            .getOrDefault(emptyList())
+            val rows = parseBytes(bytes)
+            if (rows.isNotEmpty()) {
+                copy.writeBytes(bytes)
+                return rows
+            }
+        } catch (e: Exception) {
+            FileLog.i("$name from G-SHOCK MOVE: $e")
+        }
+        return try {
+            val rows = parseBytes(copy.readBytes())
+            FileLog.i("$name: ${rows.size} rows from the saved copy")
+            rows
+        } catch (e: Exception) {
+            FileLog.i("$name saved copy: $e")
+            emptyList()
+        }
     }
 
-    fun moveInstalled(context: Context) = runCatching { context.packageManager.getApplicationInfo(CASIO_APP, 0) }.isSuccess
+    fun moveInstalled(context: Context): Boolean = try {
+        context.packageManager.getApplicationInfo(CASIO_APP, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
 
     fun hasTides(context: Context) = File(context.filesDir, TIDES_COPY).exists()
+
     fun hasZones(context: Context) = File(context.filesDir, ZONES_COPY).exists()
 
     fun export(context: Context, output: OutputStream) = ZipOutputStream(output).use { zip ->
@@ -54,11 +71,15 @@ object CasioData {
     /** Takes nothing unless both tables are in the file and readable. */
     fun import(context: Context, input: InputStream) {
         val files = ZipInputStream(input).use { zip ->
-            generateSequence { zip.nextEntry }.filter { it.name == TIDES_COPY || it.name == ZONES_COPY }.associate { it.name to zip.readBytes() }
+            generateSequence { zip.nextEntry }
+                .filter { it.name == TIDES_COPY || it.name == ZONES_COPY }
+                .associate { it.name to zip.readBytes() }
         }
         val tides = files[TIDES_COPY] ?: error("the file has no tide stations")
         val zones = files[ZONES_COPY] ?: error("the file has no time zones")
-        check(TidePorts.parse(tides.decodeToString().lineSequence()).isNotEmpty()) { "the tide stations cannot be read" }
+        check(TidePorts.parse(tides.decodeToString().lineSequence()).isNotEmpty()) {
+            "the tide stations cannot be read"
+        }
         check(CasioZones.parse(zones.decodeToString().lineSequence()).isNotEmpty()) { "the time zones cannot be read" }
         File(context.filesDir, TIDES_COPY).writeBytes(tides)
         File(context.filesDir, ZONES_COPY).writeBytes(zones)
@@ -69,7 +90,8 @@ object CasioData {
     private fun readFromApp(context: Context, name: String): ByteArray {
         val apk = context.packageManager.getApplicationInfo(CASIO_APP, 0).sourceDir
         return ZipFile(apk).use { zip ->
-            val entry = zip.entries().asSequence().firstOrNull { it.name.endsWith("/$name") } ?: error("no $name in $apk")
+            val entry = zip.entries().asSequence().firstOrNull { it.name.endsWith("/$name") }
+                ?: error("no $name in $apk")
             zip.getInputStream(entry).readBytes()
         }
     }

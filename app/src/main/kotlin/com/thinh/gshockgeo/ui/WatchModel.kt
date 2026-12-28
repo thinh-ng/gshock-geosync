@@ -1,6 +1,7 @@
 package com.thinh.gshockgeo.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -8,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.thinh.gshockgeo.AppSettings
+import com.thinh.gshockgeo.CasioData
 import com.thinh.gshockgeo.City
 import com.thinh.gshockgeo.FileLog
 import com.thinh.gshockgeo.Pairing
@@ -19,17 +21,17 @@ import com.thinh.gshockgeo.WatchLink
 import com.thinh.gshockgeo.WatchNotFound
 import com.thinh.gshockgeo.WatchSession
 import com.thinh.gshockgeo.WatchSync
+import com.thinh.gshockgeo.ui.components.Message
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Reach { NOT_PAIRED, CONNECTING, CONNECTED, AWAY }
-
-class Message(val text: String)
 
 class WatchModel(private val app: Application) : AndroidViewModel(app) {
     var reach by mutableStateOf(Reach.CONNECTING)
@@ -38,6 +40,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var message by mutableStateOf<Message?>(null)
         private set
+
     /** Grows with every change to what the screens show from storage. */
     var revision by mutableIntStateOf(0)
         private set
@@ -73,13 +76,15 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
         revision++
         viewModelScope.launch {
             val sent = talk { SettingsStore.sendPending(app, it) }
-            say(when {
-                sent == true -> "Sent to the watch"
-                reach == Reach.NOT_PAIRED -> "Saved. Pair a watch to send it"
-                reach == Reach.AWAY -> "Will be sent when the watch is back in range"
-                else -> "The watch did not take the change. It will be tried again"
-            })
+            say(changeResult(sent == true))
         }
+    }
+
+    private fun changeResult(sent: Boolean): String = when {
+        sent -> "Sent to the watch"
+        reach == Reach.NOT_PAIRED -> "Saved. Pair a watch to send it"
+        reach == Reach.AWAY -> "Will be sent when the watch is back in range"
+        else -> "The watch did not take the change. It will be tried again"
     }
 
     fun readSteps() {
@@ -148,12 +153,29 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** False when the user has to do it in the phone's Bluetooth settings. */
-    fun unpair(): Boolean = Pairing.unpair(app).also {
-        if (it) reach = Reach.NOT_PAIRED
+    fun unpair(): Boolean {
+        val removed = Pairing.unpair(app)
+        if (removed) reach = Reach.NOT_PAIRED
         revision++
+        return removed
     }
 
-    fun refresh() {
+    fun exportTables(to: Uri) = moveTables("Tables exported") {
+        app.contentResolver.openOutputStream(to)!!.use { CasioData.export(app, it) }
+    }
+
+    fun importTables(from: Uri) = moveTables("Tables imported") {
+        app.contentResolver.openInputStream(from)!!.use { CasioData.import(app, it) }
+    }
+
+    private fun moveTables(done: String, work: () -> Unit) {
+        try {
+            work()
+            say(done)
+        } catch (e: Exception) {
+            FileLog.i("tables: $e")
+            say("Failed: ${e.message}")
+        }
         revision++
     }
 
@@ -164,7 +186,9 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
         }
         if (reach != Reach.CONNECTED) reach = Reach.CONNECTING
         return try {
-            withContext(Dispatchers.Default) { WatchSession.use(app, block) }.also { reach = Reach.CONNECTED }
+            val answer = withContext(Dispatchers.Default) { WatchSession.use(app, block) }
+            reach = Reach.CONNECTED
+            answer
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -36,8 +36,11 @@ class DebugReceiver : BroadcastReceiver() {
     private suspend fun run(context: Context, intent: Intent) {
         when (intent.getStringExtra("cmd")) {
             "sync" -> SyncJob.request(context, full = true, reason = "debug")
+
             "quarter" -> SyncJob.request(context, full = false, reason = "debug quarter")
+
             "fix" -> Log.i(TAG, "fix: ${CurrentLocation.find(context, maxAgeMillis = 0, gpsTimeoutMillis = 25_000)}")
+
             "sun" -> {
                 val lat = intent.getDoubleExtra("lat", 0.0)
                 val lon = intent.getDoubleExtra("lon", 0.0)
@@ -45,20 +48,26 @@ class DebugReceiver : BroadcastReceiver() {
                 val local = { m: Double -> "%02d:%02d".format(((m + 420) / 60).toInt() % 24, ((m + 420) % 60).toInt()) }
                 Log.i(TAG, "sun at $lat,$lon: rise ${local(rise)} set ${local(set)} (UTC+7)")
             }
+
             "city" -> {
                 val lat = intent.getDoubleExtra("lat", 0.0)
                 val lon = intent.getDoubleExtra("lon", 0.0)
                 Log.i(TAG, "city at $lat,$lon: ${CityName.lookup(context, lat, lon)}")
             }
+
             "custom" -> {
                 val lat = intent.getDoubleExtra("lat", 0.0)
                 val lon = intent.getDoubleExtra("lon", 0.0)
                 val name = intent.getStringExtra("name") ?: "TEST"
                 val id = intent.getIntExtra("id", 9001)
                 val base = intent.getIntExtra("port", 0)
-                val station = TidePorts.byId(context, base)?.relocated(id, name, lat, lon) ?: TidePort.flat(id, name, lat, lon)
-                WatchSession.use(context) { link -> Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station, ZoneRule.currentOffset())}") }
+                val station =
+                    TidePorts.byId(context, base)?.relocated(id, name, lat, lon) ?: TidePort.flat(id, name, lat, lon)
+                WatchSession.use(context) { link ->
+                    Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station, ZoneRule.currentOffset())}")
+                }
             }
+
             "rawwrite" -> {
                 WatchSession.use(context) { link ->
                     for (frame in intent.getStringExtra("hex")!!.split(",")) {
@@ -66,6 +75,7 @@ class DebugReceiver : BroadcastReceiver() {
                     }
                 }
             }
+
             "raw" -> {
                 WatchSession.use(context) { link ->
                     for (frame in intent.getStringExtra("hex")!!.split(",")) {

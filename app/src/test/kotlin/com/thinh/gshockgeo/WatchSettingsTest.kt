@@ -7,6 +7,7 @@ import org.junit.Test
 
 class WatchSettingsTest {
     private fun bytes(hex: String) = hex.split(" ").map { it.toInt(16).toByte() }.toByteArray()
+
     private fun samples() = mapOf(
         WatchSettings.BASIC to bytes("13 85 22 33 44 55 66 77 88 99 01 aa"),
         WatchSettings.ALARM_1 to bytes("15 80 40 06 1e"),
@@ -20,9 +21,18 @@ class WatchSettingsTest {
         val frames = samples()
         assertEquals(0, first.on.of(frames.getValue(0x15)))
         assertEquals(6 * 60 + 30, first.time.of(frames.getValue(0x15)))
-        assertEquals(listOf(1, 1, 7 * 60 + 15), listOf(second.on, second.snooze, second.time).map { it.of(frames.getValue(0x16)) })
-        assertEquals(listOf(0, 0, 12 * 60), listOf(third.on, third.snooze, third.time).map { it.of(frames.getValue(0x16)) })
-        assertEquals(listOf(1, 0, 21 * 60 + 30), listOf(fourth.on, fourth.snooze, fourth.time).map { it.of(frames.getValue(0x16)) })
+        assertEquals(
+            listOf(1, 1, 7 * 60 + 15),
+            listOf(second.on, second.snooze, second.time).map { it.of(frames.getValue(0x16)) },
+        )
+        assertEquals(
+            listOf(0, 0, 12 * 60),
+            listOf(third.on, third.snooze, third.time).map { it.of(frames.getValue(0x16)) },
+        )
+        assertEquals(
+            listOf(1, 0, 21 * 60 + 30),
+            listOf(fourth.on, fourth.snooze, fourth.time).map { it.of(frames.getValue(0x16)) },
+        )
     }
 
     @Test fun `turning an alarm off also turns its snooze off and keeps unknown bits`() {
@@ -40,7 +50,15 @@ class WatchSettingsTest {
     }
 
     @Test fun `every setting reads back what was written and touches no other setting`() {
-        val values = mapOf("height" to 183, "weight" to 102, "birth" to 20011231, "daily_steps" to 12_345, "monthly_distance" to 990, "monthly_minutes" to 1_234)
+        val values =
+            mapOf(
+                "height" to 183,
+                "weight" to 102,
+                "birth" to 20011231,
+                "daily_steps" to 12_345,
+                "monthly_distance" to 990,
+                "monthly_minutes" to 1_234,
+            )
         for (setting in WatchSettings.all) {
             val before = samples().getValue(setting.record)
             val new = values[setting.key] ?: if (setting.key.endsWith("time")) 5 * 60 + 45 else 1 - setting.of(before)!!
@@ -49,7 +67,11 @@ class WatchSettingsTest {
             assertEquals(before.size, after.size)
             for (other in WatchSettings.all) {
                 val linked = other.key == setting.key.replace(".on", ".snooze")
-                if (other.record == setting.record && other !== setting && !linked) assertEquals("${setting.key} changed ${other.key}", other.of(before), other.of(after))
+                if (other.record == setting.record && other !== setting &&
+                    !linked
+                ) {
+                    assertEquals("${setting.key} changed ${other.key}", other.of(before), other.of(after))
+                }
             }
         }
     }

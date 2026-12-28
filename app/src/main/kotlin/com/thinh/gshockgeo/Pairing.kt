@@ -3,10 +3,10 @@ package com.thinh.gshockgeo
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.content.Context
+import kotlin.random.Random
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.random.Random
 
 /** Pairs a watch the way Gadgetbridge does. Untested on a watch. */
 @SuppressLint("MissingPermission")
@@ -21,30 +21,39 @@ object Pairing {
         WatchSession.withNewWatch(context) { link ->
             link.read(byteArrayOf(WATCH_NAME)) ?: error("the watch did not give its name")
             link.write(byteArrayOf(APP_INFORMATION) + appId(context) + 2)
-            val request = link.awaitNotification(WatchProtocol.ALL_FEATURES, STEP_MILLIS) { it.size > 1 && it[0] == SERVICE_DISCOVERY }
+            val request = link.awaitNotification(WatchProtocol.ALL_FEATURES, STEP_MILLIS) {
+                it.size > 1 && it[0] == SERVICE_DISCOVERY
+            }
             FileLog.i("pairing: watch answered ${request?.hex()}")
             // Without the time the watch shows "failed".
             link.write(WatchProtocol.timeFrame())
-            if (request != null && request[1] == BOND_REQUEST) {
-                try {
-                    // Starts the bonding; the watch never confirms the write itself.
-                    link.write(byteArrayOf(0x00, 0x01))
-                } catch (e: TimeoutCancellationException) {
-                    FileLog.i("pairing: bond request not confirmed")
-                }
-            }
-            val bonded = withTimeoutOrNull(STEP_MILLIS) { while (link.device.bondState != BluetoothDevice.BOND_BONDED) delay(500) }
-            checkNotNull(bonded) { "the phone and watch did not pair" }
+            if (request != null && request[1] == BOND_REQUEST) startBonding(link)
+            awaitBond(link.device)
         }
         FileLog.i("watch paired")
         WatchSync.requireSync(context)
     }
 
+    /** The watch never confirms the write itself. */
+    private suspend fun startBonding(link: WatchLink) {
+        try {
+            link.write(byteArrayOf(0x00, 0x01))
+        } catch (_: TimeoutCancellationException) {
+            FileLog.i("pairing: bond request not confirmed")
+        }
+    }
+
+    private suspend fun awaitBond(watch: BluetoothDevice) {
+        val bonded = withTimeoutOrNull(STEP_MILLIS) {
+            while (watch.bondState != BluetoothDevice.BOND_BONDED) delay(500)
+        }
+        checkNotNull(bonded) { "the phone and watch did not pair" }
+    }
+
     /** False when Android does not allow it; the user then unpairs in the phone's Bluetooth settings. */
     fun unpair(context: Context): Boolean {
         val watch = WatchSession.pairedWatch(context) ?: return true
-        val removed = runCatching { BluetoothDevice::class.java.getMethod("removeBond").invoke(watch) as Boolean }
-            .onFailure { FileLog.i("unpair: $it") }.getOrDefault(false)
+        val removed = removeBond(watch)
         if (removed) {
             FileLog.i("watch unpaired")
             SettingsStore.clear(context)
@@ -52,10 +61,21 @@ object Pairing {
         return removed
     }
 
+    /** Android has no public way to unpair. */
+    private fun removeBond(watch: BluetoothDevice): Boolean = try {
+        BluetoothDevice::class.java.getMethod("removeBond").invoke(watch) as Boolean
+    } catch (e: Exception) {
+        FileLog.i("unpair: $e")
+        false
+    }
+
     /** Ten bytes by which the watch knows this phone's app. */
     private fun appId(context: Context): ByteArray {
         val prefs = context.getSharedPreferences("pairing", Context.MODE_PRIVATE)
-        val hex = prefs.getString("app_id", null) ?: Random.nextBytes(10).hex().also { prefs.edit().putString("app_id", it).apply() }
-        return hex.split(' ').map { it.toInt(16).toByte() }.toByteArray()
+        val known = prefs.getString("app_id", null)
+        if (known != null) return bytesOf(known)
+        val id = Random.nextBytes(10)
+        prefs.edit().putString("app_id", id.hex()).apply()
+        return id
     }
 }

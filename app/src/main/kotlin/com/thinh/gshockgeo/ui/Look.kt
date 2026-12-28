@@ -1,5 +1,6 @@
 package com.thinh.gshockgeo.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -7,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thinh.gshockgeo.R
 
@@ -30,13 +32,20 @@ object Look {
     val inkSoft = Color(0xFF2F3833)
     val inkNow = Color(0xFF0A5F86)
 
+    val corner = RoundedCornerShape(4.dp)
+
     private val barlow = FontFamily(
-        Font(R.font.barlow_regular, FontWeight.Normal), Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold),
+        Font(R.font.barlow_regular, FontWeight.Normal),
+        Font(R.font.barlow_medium, FontWeight.Medium),
+        Font(R.font.barlow_semibold, FontWeight.SemiBold),
     )
+
+    private val oxanium = FontFamily(oxanium(FontWeight.SemiBold), oxanium(FontWeight.Bold))
+
+    /** One file holds every weight. */
     @OptIn(ExperimentalTextApi::class)
-    private val oxanium = FontFamily(listOf(FontWeight.SemiBold, FontWeight.Bold).map {
-        Font(R.font.oxanium, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
-    })
+    private fun oxanium(weight: FontWeight) =
+        Font(R.font.oxanium, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 
     val body = TextStyle(text, 16.sp, fontFamily = barlow, lineHeight = 22.sp)
     val strong = body.copy(fontWeight = FontWeight.SemiBold)
@@ -51,7 +60,7 @@ object Look {
     val title = digital(22)
     val section = digital(17)
     val number = digital(22)
-    val bigNumber = digital(34)
+    val bigNumber = digital(34).copy(lineHeight = 39.6.sp)
     val clock = digital(72, FontWeight.Bold, ink)
     val seconds = digital(32, FontWeight.Bold, ink)
     val lcdText = digital(16, color = ink)

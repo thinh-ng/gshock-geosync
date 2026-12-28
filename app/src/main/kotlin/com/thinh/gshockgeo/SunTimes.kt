@@ -30,7 +30,8 @@ object SunTimes {
         val lngHour = lon / 15
         val t = dayOfYear + ((if (rising) 6.0 else 18.0) - lngHour) / 24
         val meanAnomaly = 0.9856 * t - 3.289
-        val trueLong = normalize(meanAnomaly + 1.916 * sinDeg(meanAnomaly) + 0.020 * sinDeg(2 * meanAnomaly) + 282.634, 360.0)
+        val center = 1.916 * sinDeg(meanAnomaly) + 0.020 * sinDeg(2 * meanAnomaly)
+        val trueLong = normalize(meanAnomaly + center + 282.634, 360.0)
         var ascension = normalize(Math.toDegrees(atan2(0.91764 * sinDeg(trueLong), cosDeg(trueLong))), 360.0)
         ascension += floor(trueLong / 90) * 90 - floor(ascension / 90) * 90
         ascension /= 15
@@ -44,6 +45,8 @@ object SunTimes {
     }
 
     private fun sinDeg(d: Double) = sin(Math.toRadians(d))
+
     private fun cosDeg(d: Double) = cos(Math.toRadians(d))
+
     private fun normalize(v: Double, range: Double) = ((v % range) + range) % range
 }

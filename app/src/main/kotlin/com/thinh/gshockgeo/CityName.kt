@@ -18,8 +18,12 @@ object CityName {
 
     /** "39.0N 83.0E" */
     private fun coordinates(lat: Double, lon: Double) = String.format(
-        Locale.ROOT, "%.1f%s %.1f%s",
-        Math.abs(lat), if (lat >= 0) "N" else "S", Math.abs(lon), if (lon >= 0) "E" else "W",
+        Locale.ROOT,
+        "%.1f%s %.1f%s",
+        Math.abs(lat),
+        if (lat >= 0) "N" else "S",
+        Math.abs(lon),
+        if (lon >= 0) "E" else "W",
     )
 
     /** "Asia/Shanghai" -> "SHANGHAI", as G-SHOCK MOVE names home time. */
