@@ -37,7 +37,7 @@ fun TablesScreen(model: WatchModel) {
     Note("They come from an installed G-SHOCK MOVE. Export them before you change phone, then import the file there.")
     ButtonRow {
         if (hasTides && hasZones) {
-            Button("Export file", ButtonTone.MAIN) { export.launch("geosync-tables.zip") }
+            Button("Export file", ButtonTone.MAIN) { export.launch("mycasio-tables.zip") }
         }
         Button("Import file") { import.launch(arrayOf(ZIP)) }
     }

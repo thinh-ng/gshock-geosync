@@ -4,7 +4,7 @@ The tide stations and time zones are Casio's data. This repo does not include th
 installed G-SHOCK MOVE and keeps its own copy.
 
 > [!WARNING]
-> Open GeoSync once before removing G-SHOCK MOVE. Without the tables the tide is flat and home time is left alone.
+> Open MyCasio once before removing G-SHOCK MOVE. Without the tables the tide is flat and home time is left alone.
 
 ## Move to a new phone
 

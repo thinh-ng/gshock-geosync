@@ -26,6 +26,6 @@ the watch leaves it as it is, and changes wait for the next one.
 
 ## G-SHOCK MOVE
 
-Both apps can be installed. G-SHOCK MOVE can rewrite the watch at any time, so GeoSync checks the watch again after
+Both apps can be installed. G-SHOCK MOVE can rewrite the watch at any time, so MyCasio checks the watch again after
 G-SHOCK MOVE connects. Without background location permission, G-SHOCK MOVE replaces the watch's location with "no
 position" when it reconnects.

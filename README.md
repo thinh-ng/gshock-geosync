@@ -1,4 +1,4 @@
-# G-Shock GeoSync
+# MyCasio
 
 Android app for a Casio G-Shock GBX-100 that does the job of Casio's G-SHOCK MOVE. It keeps the watch's time zones,
 sunrise and sunset location and tide graph right as you travel, sets its alarms and other settings, and shows tide,

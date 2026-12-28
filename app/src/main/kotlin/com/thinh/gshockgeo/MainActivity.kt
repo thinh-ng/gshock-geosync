@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     /** Through Downloads: another app cannot open a file in this app's own folder. */
     private fun shareLog() {
         val file = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "gshock-geosync-log.txt")
+            put(MediaStore.Downloads.DISPLAY_NAME, "mycasio-log.txt")
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")
         }
         val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, file) ?: return
