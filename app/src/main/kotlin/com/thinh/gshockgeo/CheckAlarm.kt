@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.cancel
 
 /**
  * Wakes the app at :00, :15, :30 and :45 while auto sync is on. Each alarm sets the next one; boot, updates and

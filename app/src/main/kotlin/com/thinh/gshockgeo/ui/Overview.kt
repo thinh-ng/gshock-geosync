@@ -27,13 +27,11 @@ class Overview(
         /** Reads the city list and Casio's tables; call it off the main thread. */
         fun load(context: Context): Overview {
             val world = AppSettings.world(context)
-            // Without Casio's table the watch cannot be given the chosen city.
-            val chosen = AppSettings.worldCity(context)?.takeIf { it.zone == world.zone.id }
             return Overview(
                 spot = Spot.ofWatch(context),
                 home = home(context),
-                world = if (chosen != null) named(context, chosen) else automatic(world),
-                worldIsAutomatic = chosen == null,
+                world = world.chosen?.let { named(context, it) } ?: automatic(world),
+                worldIsAutomatic = world.chosen == null,
                 zonesMissing = CasioZones.find(context) == null,
             )
         }

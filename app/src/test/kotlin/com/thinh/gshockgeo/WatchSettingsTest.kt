@@ -80,4 +80,13 @@ class WatchSettingsTest {
         assertNull(WatchSettings.hours24.of(bytes("13 01")))
         assertNull(WatchSettings.hours24.of(samples().getValue(WatchSettings.PROFILE)))
     }
+
+    @Test fun `a queued snooze does not come back when the alarm is turned off`() {
+        val alarm = WatchSettings.alarms[0]
+        val queued = mapOf(alarm.snooze to 1, alarm.on to 0)
+        val sent = WatchSettings.all.filter { it in queued }
+            .fold(bytes("15 40 40 06 1e")) { frame, setting -> setting.applied(frame, queued.getValue(setting)) }
+        assertEquals(0, alarm.on.of(sent))
+        assertEquals(0, alarm.snooze.of(sent))
+    }
 }

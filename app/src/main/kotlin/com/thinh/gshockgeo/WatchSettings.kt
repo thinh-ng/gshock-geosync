@@ -67,7 +67,8 @@ object WatchSettings {
     val monthlyDistance = goal("monthly_distance", at = 6)
     val monthlyMinutes = goal("monthly_minutes", at = 9)
 
-    val all: List<Setting> = alarms.flatMap { listOf(it.on, it.time, it.snooze) } + listOf(
+    /** In the order queued changes are applied: an alarm turned off clears its snooze last. */
+    val all: List<Setting> = alarms.flatMap { listOf(it.time, it.snooze, it.on) } + listOf(
         hours24,
         buttonSound,
         autoLight,

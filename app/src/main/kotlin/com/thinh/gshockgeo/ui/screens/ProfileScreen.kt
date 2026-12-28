@@ -11,7 +11,6 @@ import com.thinh.gshockgeo.ui.components.PickItem
 import com.thinh.gshockgeo.ui.components.pickDate
 import java.time.DateTimeException
 import java.time.LocalDate
-import java.util.Date
 
 private val FALLBACK_BIRTH_DATE: LocalDate = LocalDate.of(1990, 1, 1)
 

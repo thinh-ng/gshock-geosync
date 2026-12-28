@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.thinh.gshockgeo.Moon
 import com.thinh.gshockgeo.ui.Spot
 import com.thinh.gshockgeo.ui.TideDay
 import com.thinh.gshockgeo.ui.clockText

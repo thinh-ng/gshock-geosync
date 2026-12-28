@@ -3,10 +3,9 @@ package com.thinh.gshockgeo
 import android.content.Context
 import java.time.ZoneId
 import java.util.TimeZone
-import kotlinx.coroutines.cancel
 
-/** The city for world time and the time zone it follows. */
-class WorldTime(val city: WatchCity, val zone: TimeZone)
+/** The city for world time and the time zone it follows. [chosen] is null while the app picks the city itself. */
+class WorldTime(val city: WatchCity, val zone: TimeZone, val chosen: City? = null)
 
 /** The choices kept on the phone. What the watch itself holds is in [WatchSettings]. */
 object AppSettings {
@@ -54,7 +53,7 @@ object AppSettings {
             FileLog.i("no Casio city for ${chosen.zone}, world time stays automatic")
             return automaticWorld(context)
         }
-        return WorldTime(city.copy(name = watchName(context, chosen)), zone)
+        return WorldTime(city.copy(name = watchName(context, chosen)), zone, chosen)
     }
 
     private fun automaticWorld(context: Context): WorldTime {

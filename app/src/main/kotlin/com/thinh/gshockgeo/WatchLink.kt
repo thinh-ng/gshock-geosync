@@ -121,7 +121,9 @@ class WatchLink private constructor(private val gatt: BluetoothGatt, val own: Bo
         checkAlive()
         val result = gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
         check(result == BluetoothStatusCodes.SUCCESS) { "descriptor write rejected" }
-        withTimeout(10_000) { done.await() }
+        val status = withTimeout(10_000) { done.await() }
+        // Only logged: on a shared link G-SHOCK MOVE may have turned them on already.
+        if (status != BluetoothGatt.GATT_SUCCESS) FileLog.i("notifications on $uuid: status $status")
     }
 
     private suspend fun prepare(callback: Callback) {
@@ -142,7 +144,8 @@ class WatchLink private constructor(private val gatt: BluetoothGatt, val own: Bo
     private suspend fun discover() {
         val discovered = CompletableDeferred<Int>().also { pendingServices = it }
         gatt.discoverServices()
-        withTimeout(15_000) { discovered.await() }
+        val status = withTimeout(15_000) { discovered.await() }
+        check(status == BluetoothGatt.GATT_SUCCESS) { "service discovery failed, status $status" }
     }
 
     private fun checkAlive() {

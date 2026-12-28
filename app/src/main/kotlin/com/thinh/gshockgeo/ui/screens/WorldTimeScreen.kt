@@ -1,6 +1,5 @@
 package com.thinh.gshockgeo.ui.screens
 
-import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable

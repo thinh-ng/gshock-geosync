@@ -1,6 +1,5 @@
 package com.thinh.gshockgeo.ui
 
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

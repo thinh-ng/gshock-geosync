@@ -1,6 +1,5 @@
 package com.thinh.gshockgeo.ui
 
-import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -9,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.thinh.gshockgeo.City
-import com.thinh.gshockgeo.Pairing
 
 enum class Page(val title: String, val parent: Page? = null) {
     HOME("GBX-100"),

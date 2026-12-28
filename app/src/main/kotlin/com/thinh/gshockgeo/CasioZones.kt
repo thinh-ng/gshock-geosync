@@ -2,7 +2,6 @@ package com.thinh.gshockgeo
 
 import android.content.Context
 import android.icu.util.TimeZone as IcuTimeZone
-import androidx.compose.foundation.layout.Row
 import java.util.TimeZone
 
 /** Casio's table of Android time zones: `City No,TimeZone,DST Diff,DST Rule,OS Time Zone,City Name,IATA code`. */

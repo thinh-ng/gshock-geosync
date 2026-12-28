@@ -2,9 +2,11 @@ package com.thinh.gshockgeo
 
 import android.bluetooth.BluetoothGattCharacteristic
 import android.content.Context
+import android.util.AtomicFile
 import java.io.File
 import java.time.DateTimeException
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -44,7 +46,11 @@ object StepLog {
         link.drain(WatchProtocol.CONVOY)
         link.send(CMD_REQUEST)
         val payload = link.awaitNotification(WatchProtocol.CONVOY, REPLY_MILLIS) { it.isNotEmpty() }
-        val report = payload?.let { parse(it, LocalDateTime.now(), LocalDateTime.now(ZoneOffset.UTC)) }
+        // Both clocks from one instant: a few microseconds between them would move the data to the hour before.
+        val now = Instant.now()
+        val local = LocalDateTime.ofInstant(now, ZoneId.systemDefault())
+        val utc = LocalDateTime.ofInstant(now, ZoneOffset.UTC)
+        val report = payload?.let { parse(it, local, utc) }
         if (report == null) {
             FileLog.i("no usable step data: ${payload?.hex()?.take(80)}")
             link.send(CMD_ABORT)
@@ -121,7 +127,10 @@ object StepLog {
             known.merge(hour.hour, hour) { old, new -> if (new.steps > old.steps) new else old }
         }
         val lines = known.values.sortedBy { it.hour }.map { "${it.hour}\t${it.steps}\t${it.calories}\n" }
-        file(context).writeText(lines.joinToString(""))
+        val file = file(context)
+        val stream = file.startWrite()
+        stream.write(lines.joinToString("").toByteArray())
+        file.finishWrite(stream)
         context.prefs().edit()
             .putString("day", report.at.toLocalDate().toString())
             .putInt("steps", report.stepsToday)
@@ -153,14 +162,15 @@ object StepLog {
     @Synchronized
     private fun load(context: Context): List<StepHour> {
         val file = file(context)
-        if (!file.exists()) return emptyList()
-        return file.readLines().map { line ->
+        if (!file.baseFile.exists()) return emptyList()
+        return file.readFully().decodeToString().lines().filter { it.isNotEmpty() }.map { line ->
             val (hour, steps, calories) = line.split('\t')
             StepHour(LocalDateTime.parse(hour), steps.toInt(), calories.toInt())
         }
     }
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
+    /** Written whole or not at all, also when Android ends the app midway. */
+    private fun file(context: Context) = AtomicFile(File(context.filesDir, FILE))
 
     private fun Context.prefs() = getSharedPreferences("steps", Context.MODE_PRIVATE)
 }

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import com.thinh.gshockgeo.App
 import com.thinh.gshockgeo.AppSettings
 import com.thinh.gshockgeo.ui.Page
 import com.thinh.gshockgeo.ui.Reach

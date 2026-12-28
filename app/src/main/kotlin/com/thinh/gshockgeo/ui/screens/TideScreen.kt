@@ -1,6 +1,5 @@
 package com.thinh.gshockgeo.ui.screens
 
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth

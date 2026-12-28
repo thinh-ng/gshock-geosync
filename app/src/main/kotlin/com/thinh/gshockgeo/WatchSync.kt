@@ -55,7 +55,8 @@ object WatchSync {
      */
     suspend fun check(context: Context, full: Boolean, reason: String) {
         if (reason != BY_HAND && !AppSettings.autoSync(context)) return
-        logGap(context)
+        val now = System.currentTimeMillis()
+        logGap(context, now)
         if (full) FileLog.i("phone: ${PhoneState.summary(context)}")
         val place = locate(context, gpsTimeoutMillis = if (full) FULL_GPS_MILLIS else QUARTER_GPS_MILLIS)
 
@@ -69,7 +70,7 @@ object WatchSync {
         if (clock.home == null) FileLog.i("no Casio city for ${TimeZone.getDefault().id}, home time is left alone")
         val station = SyncTarget.station(context)
         val changes = try {
-            WatchSession.use(context) { link -> correct(context, link, clock, station) }
+            WatchSession.use(context) { link -> correct(context, link, clock, station, now) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: WatchNotFound) {
@@ -87,8 +88,7 @@ object WatchSync {
         finish(context, reason, verdict, place)
     }
 
-    private fun logGap(context: Context) {
-        val now = System.currentTimeMillis()
+    private fun logGap(context: Context, now: Long) {
         val gapMinutes = (now - context.prefs().getLong("checked_at", now)) / 60_000
         if (gapMinutes > MAX_GAP_MINUTES) FileLog.i("no check ran for $gapMinutes min")
         context.prefs().edit().putLong("checked_at", now).apply()
@@ -124,20 +124,21 @@ object WatchSync {
         link: WatchLink,
         clock: ClockTarget,
         station: TidePort?,
+        now: Long,
     ): List<String>? {
-        val clockChanges = correctClock(context, link, clock)
+        val clockChanges = correctClock(context, link, clock, now)
         val stationChanges = if (station == null) emptyList() else correctStation(context, link, station)
         val settingsSent = SettingsStore.sendPending(context, link)
-        if (isDayOld(StepLog.triedAt(context))) readSteps(context, link)
+        if (isDayOld(StepLog.triedAt(context), now)) readSteps(context, link)
         if (clockChanges == null || stationChanges == null || !settingsSent) return null
         return clockChanges + stationChanges
     }
 
     /** The clock drifts, so it is set once a day even when all else is right. */
-    private suspend fun correctClock(context: Context, link: WatchLink, target: ClockTarget): List<String>? {
-        val setClock = isDayOld(context.prefs().getLong("clock_at", 0))
+    private suspend fun correctClock(context: Context, link: WatchLink, target: ClockTarget, now: Long): List<String>? {
+        val setClock = isDayOld(context.prefs().getLong("clock_at", 0), now)
         val changes = ClockSync.sync(link, target, setClock) ?: return null
-        if (changes.isNotEmpty()) context.prefs().edit().putLong("clock_at", System.currentTimeMillis()).apply()
+        if (changes.isNotEmpty()) context.prefs().edit().putLong("clock_at", now).apply()
         return changes
     }
 
@@ -162,7 +163,7 @@ object WatchSync {
     }
 
     /** Also true for a time in the future, left by a clock that was set back. */
-    private fun isDayOld(millis: Long) = System.currentTimeMillis() - millis !in 0..DAY_MILLIS
+    private fun isDayOld(millis: Long, now: Long) = now - millis !in 0..DAY_MILLIS
 
     private fun saveSynced(context: Context, zones: String, station: TidePort?, location: Location?) {
         val place = location?.let { "%.4f, %.4f".format(Locale.ROOT, it.latitude, it.longitude) }
