@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeout
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sync  (a full check; "quarter" for a quarter check)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd steps  (logs the raw step data and leaves it on the watch)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd clock --ei ms -500  (the watch's minute, asked that long after the next minute starts)
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd lookout  (waits for the watch as after a missed check)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd fix  (ignores recent fixes)
  */
 class DebugReceiver : BroadcastReceiver() {
@@ -80,6 +81,8 @@ class DebugReceiver : BroadcastReceiver() {
                     }
                 }
             }
+
+            "lookout" -> Lookout.start(context)
 
             "steps" -> WatchSession.use(context) { link ->
                 val hex = StepLog.peek(link)?.hex() ?: "nothing"

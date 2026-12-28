@@ -46,12 +46,16 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0)
         private set
     private var pairingWork: Job? = null
+    private var onScreen = false
 
     init {
         viewModelScope.launch {
+            var syncedAt = WatchSync.status(app).syncedAt
             WatchSync.checks.drop(1).collect {
                 revision++
-                if (reach == Reach.AWAY && !WatchSync.status(app).needsSync) connect()
+                val reached = WatchSync.status(app).syncedAt != syncedAt
+                syncedAt = WatchSync.status(app).syncedAt
+                if (reached && onScreen && reach == Reach.AWAY) connect()
             }
         }
     }
@@ -61,12 +65,14 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun onScreen() {
+        onScreen = true
         WatchSession.keepOpen()
         connect()
     }
 
     /** Outlives the screen: the connection has to be closed after it is gone. */
     fun offScreen() {
+        onScreen = false
         WatchSession.letGo()
         closing.launch { WatchSession.closeIdle() }
     }

@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
@@ -19,10 +18,10 @@ import android.content.Intent
 object Lookout {
     const val ACTION = "com.thinh.gshockgeo.WATCH_SEEN"
 
-    fun start(context: Context, filters: List<ScanFilter>) {
+    fun start(context: Context) {
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
         // Starting again while it runs changes nothing.
-        val code = scanner(context)?.startScan(filters, settings, wakeUp(context)) ?: return
+        val code = scanner(context)?.startScan(listOf(WatchSession.WATCH_FILTER), settings, wakeUp(context)) ?: return
         FileLog.i(if (code == 0) "waiting for the watch to come back" else "cannot wait for the watch, code $code")
     }
 
@@ -31,10 +30,12 @@ object Lookout {
         runCatching { scanner(context)?.stopScan(wakeUp(context)) }
     }
 
-    /** Null when Android reports a problem instead of a watch. */
-    fun seenWatch(intent: Intent): BluetoothDevice? {
+    /** Null when Android reports a problem or another device. */
+    fun seenWatch(context: Context, intent: Intent): BluetoothDevice? {
         val key = BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT
-        return intent.getParcelableArrayListExtra(key, ScanResult::class.java)?.firstOrNull()?.device
+        return intent.getParcelableArrayListExtra(key, ScanResult::class.java)
+            ?.firstOrNull { WatchSession.isPairedWatch(context, it) }
+            ?.device
     }
 
     private fun scanner(context: Context) =

@@ -40,7 +40,7 @@ class SyncReceiver : BroadcastReceiver() {
 
     /** Connects here: by the time a check has started and found the phone, the watch is silent again. */
     private fun onWatchSeen(context: Context, intent: Intent) {
-        val watch = Lookout.seenWatch(intent) ?: return
+        val watch = Lookout.seenWatch(context, intent) ?: return
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
