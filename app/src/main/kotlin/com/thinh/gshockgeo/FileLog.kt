@@ -7,13 +7,18 @@ import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-/** Logcat plus a file that survives reboots, in the app's external files folder where adb can read it on a release build. */
+/**
+ * Logcat plus a file that survives reboots, in the app's external files folder where adb can read it on a
+ * release build.
+ */
 object FileLog {
     private const val TAG = "GShockGeo"
     private const val FILE = "sync.log"
     private const val OLD_FILE = "sync.old.log"
+
     // A day of checks is under 60 KB, so one full file holds more than 30 days.
     private const val MAX_BYTES = 2 * 1024 * 1024L
+
     // With the offset, so lines from two time zones can be put in order.
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssxxx")
 
@@ -36,7 +41,10 @@ object FileLog {
     }
 
     @Synchronized
-    fun readAll(): String = listOf(OLD_FILE, FILE).map { File(folder, it) }.filter { it.exists() }.joinToString("") { it.readText() }
+    fun readAll(): String = listOf(OLD_FILE, FILE)
+        .map { File(folder, it) }
+        .filter { it.exists() }
+        .joinToString("") { it.readText() }
 
     fun size(): Long = File(folder, FILE).length()
 

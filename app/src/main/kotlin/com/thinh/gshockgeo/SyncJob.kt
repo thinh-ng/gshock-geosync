@@ -47,7 +47,8 @@ class SyncJob : JobService() {
     override fun onStopJob(params: JobParameters): Boolean {
         // Scheduling the queued check also "stops" the one that has just finished.
         if (work?.isActive != true) return false
-        FileLog.i("check stopped by Android, reason ${params.stopReason}${queued?.let { ", ${it.reason} check dropped" } ?: ""}")
+        val dropped = queued?.let { ", ${it.reason} check dropped" }.orEmpty()
+        FileLog.i("check stopped by Android, reason ${params.stopReason}$dropped")
         synchronized(lock) {
             running = false
             queued = null
@@ -65,7 +66,10 @@ class SyncJob : JobService() {
 
     class Request(val full: Boolean, val reason: String, val notBefore: Long) {
         /** This request, held back as long as [other] was: that delay is G-SHOCK MOVE's time to finish. */
-        fun after(other: Request?) = if (other == null) this else Request(full, reason, maxOf(notBefore, other.notBefore))
+        fun after(other: Request?): Request {
+            if (other == null) return this
+            return Request(full, reason, maxOf(notBefore, other.notBefore))
+        }
 
         fun toBundle() = PersistableBundle().apply {
             putBoolean("full", full)
@@ -81,8 +85,10 @@ class SyncJob : JobService() {
 
     companion object {
         private const val JOB_ID = 1
+
         // How long Android may hold a due check back.
         private const val SLACK_MILLIS = 60_000L
+
         // Bounds the wait when the phone's clock is set back.
         private const val MAX_DELAY_MILLIS = 5 * 60_000L
         private val lock = Any()
@@ -95,10 +101,10 @@ class SyncJob : JobService() {
          * A quarter check is dropped when any other check is running or due.
          */
         fun decide(running: Boolean, pending: Request?, request: Request, now: Long): Action {
-            val busy = running || pending != null && pending.notBefore <= now
+            val busy = running || (pending != null && pending.notBefore <= now)
             return when {
                 busy && request.full -> Action.QUEUE
-                busy || pending != null && !request.full -> Action.SKIP
+                busy || (pending != null && !request.full) -> Action.SKIP
                 else -> Action.SCHEDULE
             }
         }
@@ -107,7 +113,7 @@ class SyncJob : JobService() {
             synchronized(lock) {
                 val now = System.currentTimeMillis()
                 val request = Request(full, reason, now + delayMillis)
-                val pending = context.getSystemService(JobScheduler::class.java).getPendingJob(JOB_ID)?.let { Request.from(it.extras) }
+                val pending = scheduler(context).getPendingJob(JOB_ID)?.let { Request.from(it.extras) }
                 when (decide(running, pending, request, now)) {
                     Action.QUEUE -> {
                         FileLog.i("$reason check waits for the one running or due")
@@ -115,9 +121,19 @@ class SyncJob : JobService() {
                         // The queue dies with the process; this survives it.
                         WatchSync.requireSync(context)
                     }
+
                     Action.SKIP -> FileLog.i("$reason check skipped, another is running or due")
+
                     Action.SCHEDULE -> schedule(context, request.after(pending))
                 }
+            }
+        }
+
+        /** Drops what is waiting. A running check finishes: cut off midway it leaves the city names blank. */
+        fun cancel(context: Context) {
+            synchronized(lock) {
+                queued = null
+                if (!running) scheduler(context).cancel(JOB_ID)
             }
         }
 
@@ -129,7 +145,9 @@ class SyncJob : JobService() {
                 .setExtras(request.toBundle())
                 .setPersisted(true)
                 .build()
-            context.getSystemService(JobScheduler::class.java).schedule(job)
+            scheduler(context).schedule(job)
         }
+
+        private fun scheduler(context: Context) = context.getSystemService(JobScheduler::class.java)
     }
 }

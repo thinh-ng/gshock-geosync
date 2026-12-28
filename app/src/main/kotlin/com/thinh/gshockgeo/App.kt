@@ -12,7 +12,8 @@ class App : Application() {
         super.onCreate()
         FileLog.init(this)
         val version = packageManager.getPackageInfo(packageName, 0).versionName
-        val exit = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()
+        val exit =
+            getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()
         FileLog.i("app started, version $version, previous exit: ${exit?.let(::describe) ?: "none recorded"}")
     }
 

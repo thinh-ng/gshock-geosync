@@ -14,9 +14,11 @@ class WatchConnectedReceiver : BroadcastReceiver() {
     @SuppressLint("MissingPermission")
     override fun onReceive(context: Context, intent: Intent) {
         val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-        if (device?.name?.startsWith("CASIO") != true) return
+        if (device?.isCasio() != true) return
+        if (WatchSession.isOwnConnection() || !AppSettings.autoSync(context)) return
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> FileLog.i("watch disconnected")
+
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
                 FileLog.i("watch connected")
                 CheckAlarm.scheduleNext(context)

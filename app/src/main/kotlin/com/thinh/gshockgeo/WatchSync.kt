@@ -1,250 +1,218 @@
 package com.thinh.gshockgeo
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.location.Location
-import kotlinx.coroutines.CancellationException
-import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-/**
- * Decides what the watch should hold and makes the watch match. The watch always gets a station of our
- * own: named after the city, at the phone's location (the watch takes sunrise/sunset from it), with the
- * nearest tide station's tide, or no tide inland.
- */
+/** One check: finds the phone, compares the watch with what it should hold, and corrects what differs. */
 object WatchSync {
+    /** The check the user asks for; it runs with auto sync off too. */
+    const val BY_HAND = "button"
+    private const val RETRY = "retry"
+    private const val RETRY_BY_HAND = "retry by hand"
+
     private const val PREFS = "sync"
-    // The watch shows whole minutes; at 21°N, 30 km east or west moves sunrise about 1 minute.
-    private const val MIN_SUN_SHIFT_MINUTES = 2.0
-    // G-SHOCK MOVE writes its own fix, metres away from ours. Compared by distance: in polar day or night
-    // there is no sunrise to compare.
-    private const val SAME_PLACE_METERS = 5_000f
-    // Stations are sparse: some beach towns' nearest station is 80 km up the coast.
-    private const val PORT_RADIUS_METERS = 100_000f
-    private const val NO_PORT = 0
-    // Casio's station ids run 864-3364; ours sit above them.
-    private const val FIRST_OWN_ID = 4000
-    private const val OWN_IDS = 60_000
-    private const val MAX_AGE_MILLIS = 10 * 60_000L
+    private const val MAX_LOCATION_AGE_MILLIS = 10 * 60_000L
+
     // A cold GPS start can take over a minute; soon after one, a fix takes seconds.
     private const val FULL_GPS_MILLIS = 120_000L
     private const val QUARTER_GPS_MILLIS = 30_000L
     private const val MAX_GAP_MINUTES = 20
-    private const val RETRY = "retry"
     private const val RETRY_DELAY_MILLIS = 60_000L
+    private const val DAY_MILLIS = 24 * 60 * 60_000L
+
+    private val finished = MutableStateFlow(0)
+
+    /** Changes each time a check ends. */
+    val checks: StateFlow<Int> = finished.asStateFlow()
 
     class Status(
-        val verdict: String?, val verdictAt: Long, val here: String?, val hereAt: Long,
-        val station: String?, val location: String?, val syncedAt: Long, val needsSync: Boolean,
+        val verdict: String?,
+        val verdictAt: Long,
+        val here: String?,
+        val station: String?,
+        val location: String?,
+        val syncedAt: Long,
+        val needsSync: Boolean,
     )
 
-    fun target(context: Context): Location? = context.prefs().readLocation("target")
-    fun targetPortId(context: Context): Int = context.prefs().getInt("target_port", 0)
-
-    /** Returns true when the watch needs a sync for this location. */
-    private fun onLocation(context: Context, here: Location): Boolean {
-        var changed = false
-        val current = target(context)
-        val shift = current?.let { SunTimes.shiftMinutes(it.latitude, it.longitude, here.latitude, here.longitude) }
-        val samePlace = current != null && current.distanceTo(here) < SAME_PLACE_METERS
-        if (shift == null || shift >= MIN_SUN_SHIFT_MINUTES && !samePlace) {
-            FileLog.i("new sun location, shift ${shift?.let { "%.1f".format(it) } ?: "n/a"} min")
-            context.prefs().writeLocation("target", here)
-            changed = true
-        }
-        val portId = choosePort(context, here)
-        if (portId != targetPortId(context)) {
-            FileLog.i("new tide port $portId")
-            context.prefs().edit().putInt("target_port", portId).apply()
-            changed = true
-        }
-        return changed
-    }
-
-    private fun choosePort(context: Context, here: Location): Int {
-        val (nearest, distance) = TidePorts.nearest(context, here.latitude, here.longitude) ?: return NO_PORT
-        return if (distance <= PORT_RADIUS_METERS) nearest.id else NO_PORT
-    }
-
-    /**
-     * The station the watch should hold. Its id is derived from the record, so a changed city, position
-     * or tide shows up as a different id in the watch's tide settings and triggers a new upload.
-     */
-    fun station(context: Context): TidePort? {
-        val location = target(context) ?: return null
-        val name = CityName.lookup(context, location.latitude, location.longitude)
-        val port = TidePorts.byId(context, targetPortId(context))
-        val draft = port?.relocated(0, name, location.latitude, location.longitude)
-            ?: TidePort.flat(0, name, location.latitude, location.longitude)
-        val id = FIRST_OWN_ID + Math.floorMod(draft.record(stationZone(context)).contentHashCode(), OWN_IDS)
-        return port?.relocated(id, name, location.latitude, location.longitude)
-            ?: TidePort.flat(id, name, location.latitude, location.longitude)
-    }
-
-    /**
-     * One check: finds the phone, then reads the watch and writes what differs. A quarter check opens the
-     * watch only when the place or time zone changed or the last sync failed. A full check always opens it,
-     * which finds what G-SHOCK MOVE changed in between.
-     */
-    suspend fun check(context: Context, full: Boolean, reason: String) {
+    fun status(context: Context): Status {
         val prefs = context.prefs()
-        val now = System.currentTimeMillis()
-        val lastCheck = prefs.getLong("checked_at", now)
-        val gapMinutes = (now - lastCheck) / 60_000
-        if (gapMinutes > MAX_GAP_MINUTES) FileLog.i("no check ran for $gapMinutes min")
-        prefs.edit().putLong("checked_at", now).apply()
-        if (full) FileLog.i("phone: ${PhoneState.summary(context)}")
-
-        val here = CurrentLocation.find(
-            context,
-            maxAgeMillis = MAX_AGE_MILLIS,
-            gpsTimeoutMillis = if (full) FULL_GPS_MILLIS else QUARTER_GPS_MILLIS,
+        return Status(
+            verdict = prefs.getString("verdict", null),
+            verdictAt = prefs.getLong("verdict_at", 0),
+            here = prefs.getString("here", null),
+            station = prefs.getString("synced_station", null),
+            location = prefs.getString("synced_location", null),
+            syncedAt = prefs.getLong("synced_at", 0),
+            needsSync = prefs.getBoolean("needs_sync", true),
         )
-        val place = here?.let(CurrentLocation::describe) ?: "location not found"
-        if (here != null) {
-            prefs.edit().putString("here", place).putLong("here_at", here.time).apply()
-            if (onLocation(context, here)) prefs.edit().putBoolean("needs_sync", true).apply()
-        }
-        val zone = zoneKey()
-        val needsSync = prefs.getBoolean("needs_sync", true) || zone != prefs.getString("synced_zone", null)
-        if (!full && !needsSync) return finish(context, reason, "nothing changed, watch not read", place)
-
-        prefs.edit().putBoolean("needs_sync", true).apply()
-        val device = WatchLink.findWatch(context)
-            ?: return finish(context, reason, "watch not connected to G-SHOCK MOVE", place)
-        val location = target(context)
-        val station = station(context)
-        val home = CasioZones.find(context)
-        if (home == null) FileLog.i("no Casio city for ${TimeZone.getDefault().id}, home time is left to G-SHOCK MOVE")
-        val changes = mutableListOf<String>()
-        val ok = try {
-            WatchLink.use(context, device) { link ->
-                val clockOk = syncClock(link, home, WatchCity.worldFor(ZoneId.systemDefault()), location, changes)
-                val stationOk = station == null || syncStation(link, station, stationZone(context), changes)
-                clockOk && stationOk
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return finishFailed(context, reason, "error: $e", place)
-        }
-        if (!ok) return finishFailed(context, reason, "the watch did not answer or did not take the change", place)
-        prefs.edit().putBoolean("needs_sync", false)
-            .putString("synced_zone", zone)
-            .putString("synced_station", station?.name)
-            .putString("synced_location", location?.let { "%.4f, %.4f".format(Locale.ROOT, it.latitude, it.longitude) })
-            .putLong("synced_at", System.currentTimeMillis())
-            .apply()
-        finish(context, reason, if (changes.isEmpty()) "watch is right" else "watch corrected: ${changes.joinToString()}", place)
-    }
-
-    /** A write cut off midway leaves the city names blank, so one more try follows before the next quarter. */
-    private fun finishFailed(context: Context, reason: String, verdict: String, place: String) {
-        finish(context, reason, verdict, place)
-        if (reason != RETRY) SyncJob.request(context, full = true, reason = RETRY, delayMillis = RETRY_DELAY_MILLIS)
     }
 
     /** Makes the next check read the watch, whichever check that is. */
-    fun requireSync(context: Context) = context.prefs().edit().putBoolean("needs_sync", true).apply()
+    fun requireSync(context: Context) =
+        context.prefs().edit().putBoolean("needs_sync", true).remove("missed_zone").apply()
 
-    fun onFailure(context: Context, reason: String, cause: Exception) = finish(context, reason, "error: $cause", "before the watch was read")
-
-    private fun finish(context: Context, reason: String, verdict: String, place: String) {
-        FileLog.i("check ($reason): $verdict; $place")
-        context.prefs().edit().putString("verdict", verdict).putLong("verdict_at", System.currentTimeMillis()).apply()
-    }
-
-    fun status(context: Context): Status = context.prefs().run {
-        Status(
-            verdict = getString("verdict", null), verdictAt = getLong("verdict_at", 0),
-            here = getString("here", null), hereAt = getLong("here_at", 0),
-            station = getString("synced_station", null), location = getString("synced_location", null), syncedAt = getLong("synced_at", 0),
-            needsSync = getBoolean("needs_sync", true),
-        )
-    }
-
-    /** Changes with the time zone and when daylight saving starts or ends. */
-    private fun zoneKey() = TimeZone.getDefault().let { "${it.id} ${it.getOffset(System.currentTimeMillis())}" }
-
-    private fun stationZone(context: Context) = CasioZones.find(context)?.zone ?: ZoneRule.currentOffset()
+    /** Lets the next quarter check look for a watch that was out of range: the user has the app open. */
+    fun lookAgain(context: Context) = context.prefs().edit().remove("missed_zone").apply()
 
     /**
-     * Location and both time slots, in the official app's order: 1D, 1E, 24, 1F, time. The watch blanks both
-     * names (`ff`, shown as ???) on a 1D/1E write and drops a lone 24, so every frame is written every time.
+     * A quarter check opens the watch only when the place or time zone changed or the last sync failed, but does not
+     * look again for a watch that was out of range. A full check always opens it, which finds what G-SHOCK MOVE
+     * changed in between.
      */
-    private suspend fun syncClock(link: WatchLink, home: WatchCity?, world: WatchCity, location: Location?, changes: MutableList<String>): Boolean {
-        fun differences(clock: WatchClock) = clock.differences(home, world, isHeld(location, clock.location))
-        val before = link.readClock() ?: return false
-        val wrong = differences(before)
-        if (wrong.isEmpty()) return true
-        FileLog.i("watch had $before")
-        val homeZone = home?.zoneFrame(WatchProtocol.HOME_TIME) ?: link.readHomeZone() ?: return false
-        val keepHomeName = before.homeNamed && (home == null || before.homeId == home.id)
-        val homeName = if (keepHomeName) before.homeName
-        else WatchProtocol.nameFrame(WatchProtocol.HOME_TIME, home?.name ?: CityName.ofZone(TimeZone.getDefault()))
-        link.write(before.dstStateFor(home, world, TimeZone.getDefault(), System.currentTimeMillis()))
-        link.write(homeZone)
-        link.write(world.zoneFrame(WatchProtocol.WORLD_TIME))
-        // The time write below erases a location that is not written again.
-        val position = location?.let { it.latitude to it.longitude } ?: before.location
-        position?.let { (lat, lon) -> link.write(WatchProtocol.locationFrame(lat, lon)) }
-        link.write(homeName)
-        link.write(world.nameFrame(WatchProtocol.WORLD_TIME))
-        link.write(WatchProtocol.timeFrame())
-        val after = link.readClock() ?: return false
-        FileLog.i("watch now $after")
-        changes += wrong
-        return differences(after).isEmpty()
+    suspend fun check(context: Context, full: Boolean, reason: String) {
+        if (reason != BY_HAND && reason != RETRY_BY_HAND && !AppSettings.autoSync(context)) return
+        val now = System.currentTimeMillis()
+        logGap(context, now)
+        if (full) FileLog.i("phone: ${PhoneState.summary(context)}")
+        val place = locate(context, gpsTimeoutMillis = if (full) FULL_GPS_MILLIS else QUARTER_GPS_MILLIS)
+
+        val clock = ClockTarget(homeCity(context), AppSettings.world(context), SyncTarget.location(context))
+        val zones = "${zoneKey()}, ${clock.home}, ${clock.world.city}"
+        if (!full && !needsSync(context, zones)) {
+            return finish(context, reason, "nothing changed, watch not read", place)
+        }
+
+        requireSync(context)
+        if (clock.home == null) FileLog.i("no Casio city for ${TimeZone.getDefault().id}, home time is left alone")
+        val station = SyncTarget.station(context)
+        val changes = try {
+            WatchSession.use(context) { link -> correct(context, link, clock, station, now) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: WatchNotFound) {
+            context.prefs().edit().putString("missed_zone", zones).apply()
+            return finish(context, reason, e.message!!, place)
+        } catch (e: Exception) {
+            return finish(context, reason, "error: $e", place, retry = true)
+        }
+        if (changes == null) {
+            return finish(context, reason, "the watch did not answer or did not take the change", place, retry = true)
+        }
+        saveSynced(context, zones, station, clock.location)
+        val verdict = if (changes.isEmpty()) "watch is right" else "watch corrected: ${changes.joinToString()}"
+        finish(context, reason, verdict, place)
     }
 
-    /** Read without a time write: a time write on its own erases the location. */
-    private suspend fun WatchLink.readClock(): WatchClock? {
-        val dstState = read(byteArrayOf(WatchProtocol.CLASS_DST_STATE)) ?: return null
-        if (dstState.size < 9) return null.also { FileLog.i("unexpected DST state ${dstState.hex()}") }
-        val homeName = read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.HOME_TIME)) ?: return null
-        val worldName = read(byteArrayOf(WatchProtocol.CLASS_CITY_NAME, WatchProtocol.WORLD_TIME)) ?: return null
-        val location = read(byteArrayOf(WatchProtocol.CLASS_LOCATION, WatchProtocol.HOME_TIME)) ?: return null
-        return WatchClock(dstState, homeName, worldName, WatchProtocol.parseLocation(location))
+    private fun logGap(context: Context, now: Long) {
+        val gapMinutes = (now - context.prefs().getLong("checked_at", now)) / 60_000
+        if (gapMinutes > MAX_GAP_MINUTES) FileLog.i("no check ran for $gapMinutes min")
+        context.prefs().edit().putLong("checked_at", now).apply()
+    }
+
+    /** Finds the phone, updates the target, and returns a description for the log. */
+    private suspend fun locate(context: Context, gpsTimeoutMillis: Long): String {
+        val here = CurrentLocation.find(context, MAX_LOCATION_AGE_MILLIS, gpsTimeoutMillis)
+            ?: return "location not found"
+        val place = CurrentLocation.describe(here)
+        context.prefs().edit().putString("here", place).apply()
+        if (SyncTarget.update(context, here)) requireSync(context)
+        return place
+    }
+
+    /** Casio's city for the phone's time zone, under the name of the city nearby. */
+    private fun homeCity(context: Context): WatchCity? {
+        val city = CasioZones.find(context) ?: return null
+        val here = SyncTarget.location(context) ?: return city
+        return city.copy(name = CityName.lookup(context, here.latitude, here.longitude))
+    }
+
+    private fun needsSync(context: Context, zones: String): Boolean {
+        val prefs = context.prefs()
+        if (zones == prefs.getString("missed_zone", null)) return false
+        return prefs.getBoolean("needs_sync", true) || zones != prefs.getString("synced_zone", null)
     }
 
     /**
-     * The home 1E frame. The watch answers 1E reads in slot order whatever index is asked; a time write
-     * starts the order over. That write also erases the location, so the caller must write it afterwards.
+     * Returns what was corrected, or null when something failed. Every part runs even when an earlier one failed.
      */
-    private suspend fun WatchLink.readHomeZone(): ByteArray? {
-        write(WatchProtocol.timeFrame())
-        return read(byteArrayOf(WatchProtocol.CLASS_ZONE, WatchProtocol.HOME_TIME))
+    private suspend fun correct(
+        context: Context,
+        link: WatchLink,
+        clock: ClockTarget,
+        station: TidePort?,
+        now: Long,
+    ): List<String>? {
+        val clockChanges = correctClock(context, link, clock, now)
+        val stationChanges = if (station == null) emptyList() else correctStation(context, link, station)
+        val settingsSent = SettingsStore.sendPending(context, link)
+        if (isDayOld(StepLog.triedAt(context), now)) readSteps(context, link)
+        if (clockChanges == null || stationChanges == null || !settingsSent) return null
+        return clockChanges + stationChanges
     }
 
-    private suspend fun syncStation(link: WatchLink, station: TidePort, zone: ZoneRule, changes: MutableList<String>): Boolean {
-        val settings = link.read(byteArrayOf(WatchProtocol.CLASS_TIDE, WatchProtocol.TIDE_SETTINGS_UNIT))
-        if (settings != null && TideTransfer.isSelected(settings, station.id)) return true
+    /** The clock drifts, so it is set once a day even when all else is right. */
+    private suspend fun correctClock(context: Context, link: WatchLink, target: ClockTarget, now: Long): List<String>? {
+        val setClock = isDayOld(context.prefs().getLong("clock_at", 0), now)
+        val changes = ClockSync.sync(link, target, setClock) ?: return null
+        if (changes.isNotEmpty()) context.prefs().edit().putLong("clock_at", now).apply()
+        return changes
+    }
+
+    private suspend fun correctStation(context: Context, link: WatchLink, station: TidePort): List<String>? {
+        if (TideTransfer.isSelected(link, station.id)) return emptyList()
         FileLog.i("uploading station ${station.name} (${station.id})")
-        changes += "station ${station.name}"
-        return TideTransfer.upload(link, station, zone)
+        val taken = TideTransfer.upload(link, station, SyncTarget.stationZone(context))
+        return if (taken) listOf("station ${station.name}") else null
     }
 
-    private fun isHeld(wanted: Location?, stored: Pair<Double, Double>?) = wanted == null ||
-        stored != null && distanceMeters(stored.first, stored.second, wanted) < SAME_PLACE_METERS
-
-    private fun distanceMeters(lat: Double, lon: Double, to: Location): Float =
-        FloatArray(1).also { Location.distanceBetween(lat, lon, to.latitude, to.longitude, it) }[0]
-
-    private fun Context.prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun SharedPreferences.readLocation(key: String): Location? {
-        if (!contains("${key}_lat")) return null
-        return Location(key).apply {
-            latitude = getString("${key}_lat", null)!!.toDouble()
-            longitude = getString("${key}_lon", null)!!.toDouble()
-            time = getLong("${key}_time", 0)
+    /** Extra data: a failure here must not mark the sync as failed. */
+    private suspend fun readSteps(context: Context, link: WatchLink) {
+        try {
+            StepLog.fetch(context, link)
+        } catch (e: TimeoutCancellationException) {
+            FileLog.i("steps: $e")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            FileLog.i("steps: $e")
         }
     }
 
-    private fun SharedPreferences.writeLocation(key: String, location: Location) =
-        edit().putString("${key}_lat", location.latitude.toString())
-            .putString("${key}_lon", location.longitude.toString())
-            .putLong("${key}_time", location.time)
+    /** Also true for a time in the future, left by a clock that was set back. */
+    private fun isDayOld(millis: Long, now: Long) = now - millis !in 0..DAY_MILLIS
+
+    private fun saveSynced(context: Context, zones: String, station: TidePort?, location: Location?) {
+        val place = location?.let { "%.4f, %.4f".format(Locale.ROOT, it.latitude, it.longitude) }
+        context.prefs().edit()
+            .putBoolean("needs_sync", false)
+            .putString("synced_zone", zones)
+            .putString("synced_station", station?.name)
+            .putString("synced_location", place)
+            .putLong("synced_at", System.currentTimeMillis())
             .apply()
+    }
+
+    fun onFailure(context: Context, reason: String, cause: Exception) =
+        finish(context, reason, "error: $cause", "before the watch was read")
+
+    /** A write cut off midway leaves the city names blank, so [retry] tries once more before the next quarter. */
+    private fun finish(context: Context, reason: String, verdict: String, place: String, retry: Boolean = false) {
+        FileLog.i("check ($reason): $verdict; $place")
+        context.prefs().edit()
+            .putString("verdict", verdict)
+            .putLong("verdict_at", System.currentTimeMillis())
+            .apply()
+        finished.update { it + 1 }
+        if (retry && reason != RETRY && reason != RETRY_BY_HAND) {
+            val next = if (reason == BY_HAND) RETRY_BY_HAND else RETRY
+            SyncJob.request(context, full = true, reason = next, delayMillis = RETRY_DELAY_MILLIS)
+        }
+    }
+
+    /** Changes with the time zone and when daylight saving starts or ends. */
+    private fun zoneKey(): String {
+        val zone = TimeZone.getDefault()
+        return "${zone.id} ${zone.getOffset(System.currentTimeMillis())}"
+    }
+
+    private fun Context.prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

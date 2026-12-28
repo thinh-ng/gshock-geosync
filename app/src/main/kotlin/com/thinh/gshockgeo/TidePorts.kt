@@ -41,6 +41,8 @@ class TidePort(
         return buf.array()
     }
 
+    fun curve() = TideCurve(z0, amplitudes, phases, hcT)
+
     /** This station's tide under another id, name and position; the watch takes sunrise/sunset from the position. */
     fun relocated(id: Int, name: String, lat: Double, lon: Double) =
         TidePort(id, name, lat, -lon, lon, z0, graphPattern, amplitudes, phases, hcT)
@@ -56,37 +58,50 @@ class TidePort(
 
 /** Casio's station table, from [CasioData]. */
 object TidePorts {
+    // Stations are sparse: some beach towns' nearest station is 80 km up the coast.
+    private const val REACH_METERS = 100_000f
+
     @Volatile
     private var cache: List<TidePort>? = null
 
     /** Empty when Casio's table cannot be read; then the tide is flat. */
-    fun all(context: Context): List<TidePort> = cache
-        ?: CasioData.table(context, "port_60_component_tide.txt", "tide_table.csv", ::parse).also { if (it.isNotEmpty()) cache = it }
+    fun all(context: Context): List<TidePort> {
+        cache?.let { return it }
+        val ports = CasioData.table(context, "port_60_component_tide.txt", CasioData.TIDES_COPY, ::parse)
+        if (ports.isNotEmpty()) cache = ports
+        return ports
+    }
 
     fun byId(context: Context, id: Int): TidePort? = all(context).firstOrNull { it.id == id }
 
-    fun nearest(context: Context, lat: Double, lon: Double): Pair<TidePort, Float>? =
-        all(context).map { it to it.distanceMeters(lat, lon) }.minByOrNull { it.second }
+    /** The nearest station, or null when it is too far away for its tide to mean anything here. */
+    fun inReach(context: Context, lat: Double, lon: Double): TidePort? {
+        val nearest = all(context).minByOrNull { it.distanceMeters(lat, lon) } ?: return null
+        return nearest.takeIf { it.distanceMeters(lat, lon) <= REACH_METERS }
+    }
 
-    private fun parse(lines: Sequence<String>): List<TidePort> =
-        lines.drop(1).mapNotNull { line ->
-            val f = splitCsv(line)
-            if (f.size < 133) return@mapNotNull null
-            runCatching {
-                TidePort(
-                    id = f[1].toInt(),
-                    name = f[2].trim(),
-                    latitude = f[3].toDouble(),
-                    watchLongitude = f[4].toDouble(),
-                    longitude = f[130].toDouble(),
-                    z0 = f[5].toDouble(),
-                    graphPattern = graphPatternNumber(f[8].trim()),
-                    amplitudes = (9 until 69).map { f[it].toDouble() },
-                    phases = (69 until 129).map { f[it].toDouble() },
-                    hcT = f[129].toInt(),
-                )
-            }.getOrNull()
-        }.toList()
+    fun forget() {
+        cache = null
+    }
+
+    fun parse(lines: Sequence<String>): List<TidePort> = lines.drop(1).mapNotNull { line ->
+        val f = splitCsv(line)
+        if (f.size < 133) return@mapNotNull null
+        runCatching {
+            TidePort(
+                id = f[1].toInt(),
+                name = f[2].trim(),
+                latitude = f[3].toDouble(),
+                watchLongitude = f[4].toDouble(),
+                longitude = f[130].toDouble(),
+                z0 = f[5].toDouble(),
+                graphPattern = graphPatternNumber(f[8].trim()),
+                amplitudes = (9 until 69).map { f[it].toDouble() },
+                phases = (69 until 129).map { f[it].toDouble() },
+                hcT = f[129].toInt(),
+            )
+        }.getOrNull()
+    }.toList()
 
     /** "10D" -> 104: letters A..I become digits 1..9, as the official app does. Throws on anything else. */
     private fun graphPatternNumber(pattern: String): Int {

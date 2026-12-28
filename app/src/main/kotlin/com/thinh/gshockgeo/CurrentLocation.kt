@@ -6,10 +6,10 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Where the phone is now: a recent fix when there is one, else Wi-Fi and cell, else GPS. */
 object CurrentLocation {
@@ -21,6 +21,7 @@ object CurrentLocation {
      */
     suspend fun find(context: Context, maxAgeMillis: Long, gpsTimeoutMillis: Long): Location? {
         val manager = context.getSystemService(LocationManager::class.java)
+
         fun isFresh(location: Location) = location.elapsedRealtimeAgeMillis <= maxAgeMillis
         return try {
             val known = newestKnown(manager)
@@ -36,8 +37,13 @@ object CurrentLocation {
     }
 
     fun describe(location: Location) = String.format(
-        Locale.ROOT, "%.4f,%.4f from %s, accurate to %.0f m, %d s old",
-        location.latitude, location.longitude, location.provider, location.accuracy, location.elapsedRealtimeAgeMillis / 1000,
+        Locale.ROOT,
+        "%.4f,%.4f from %s, accurate to %.0f m, %d s old",
+        location.latitude,
+        location.longitude,
+        location.provider,
+        location.accuracy,
+        location.elapsedRealtimeAgeMillis / 1000,
     )
 
     @SuppressLint("MissingPermission")
@@ -45,26 +51,33 @@ object CurrentLocation {
         manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
 
     @SuppressLint("MissingPermission")
-    private suspend fun request(context: Context, manager: LocationManager, provider: String, timeoutMillis: Long): Location? {
+    private suspend fun request(
+        context: Context,
+        manager: LocationManager,
+        provider: String,
+        timeoutMillis: Long,
+    ): Location? {
         if (!manager.hasProvider(provider) || !manager.isProviderEnabled(provider)) {
             FileLog.i("$provider location is off")
             return null
         }
-        val location = withTimeoutOrNull(timeoutMillis) {
-            suspendCancellableCoroutine<Location> { continuation ->
-                // getCurrentLocation gives up after 30 s, too soon for a cold GPS start.
-                val listener = object : LocationListener {
-                    override fun onLocationChanged(location: Location) {
-                        manager.removeUpdates(this)
-                        if (continuation.isActive) continuation.resume(location)
-                    }
-                }
-                continuation.invokeOnCancellation { manager.removeUpdates(listener) }
-                val request = LocationRequest.Builder(1_000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-                manager.requestLocationUpdates(provider, request, context.mainExecutor, listener)
-            }
-        }
+        val location = withTimeoutOrNull(timeoutMillis) { awaitUpdate(context, manager, provider) }
         if (location == null) FileLog.i("$provider location gave no answer in ${timeoutMillis / 1000} s")
         return location
     }
+
+    /** getCurrentLocation gives up after 30 s, too soon for a cold GPS start. */
+    @SuppressLint("MissingPermission")
+    private suspend fun awaitUpdate(context: Context, manager: LocationManager, provider: String): Location =
+        suspendCancellableCoroutine { continuation ->
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    manager.removeUpdates(this)
+                    if (continuation.isActive) continuation.resume(location)
+                }
+            }
+            continuation.invokeOnCancellation { manager.removeUpdates(listener) }
+            val request = LocationRequest.Builder(1_000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            manager.requestLocationUpdates(provider, request, context.mainExecutor, listener)
+        }
 }

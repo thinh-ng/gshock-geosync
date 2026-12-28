@@ -6,37 +6,46 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
-import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.util.Log
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "GShockGeo"
+
 // Replies take over 5 s while G-SHOCK MOVE is busy on the same link.
 private const val REPLY_TIMEOUT_MILLIS = 15_000L
+private const val CONNECT_TIMEOUT_MILLIS = 30_000L
 private const val BUSY_RETRIES = 50
 private const val BUSY_RETRY_MILLIS = 100L
 
 /**
  * One GATT session to the watch. Android multiplexes GATT clients over one link,
- * so this works while G-SHOCK MOVE keeps its own connection.
+ * so this works while G-SHOCK MOVE keeps its own connection. [WatchSession] hands these out.
  */
 @SuppressLint("MissingPermission")
-class WatchLink private constructor(private val gatt: BluetoothGatt) {
+class WatchLink private constructor(private val gatt: BluetoothGatt, val own: Boolean) {
     private val notifications = ConcurrentHashMap<UUID, Channel<ByteArray>>()
+
     @Volatile private var pendingWrite: CompletableDeferred<Int>? = null
+
     @Volatile private var pendingDescriptor: CompletableDeferred<Int>? = null
+
     @Volatile private var pendingServices: CompletableDeferred<Int>? = null
+
+    @Volatile private var pendingMtu: CompletableDeferred<Int>? = null
+
     @Volatile private var lost: Throwable? = null
+
+    val device: BluetoothDevice get() = gatt.device
+    val isAlive get() = lost == null
 
     private fun characteristic(uuid: UUID) =
         gatt.getService(WatchProtocol.SERVICE)?.getCharacteristic(uuid) ?: error("watch has no characteristic $uuid")
@@ -51,13 +60,21 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
         drain(WatchProtocol.ALL_FEATURES)
         Log.i(TAG, "-> read ${request.hex()}")
         write(WatchProtocol.READ_REQUEST, request, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+
         // An error reply looks like `ff <status> <class>`.
+        fun isRefusal(frame: ByteArray) = frame.size >= 3 && frame[0] == 0xFF.toByte() && frame[2] == request[0]
         val reply = awaitNotification(WatchProtocol.ALL_FEATURES, REPLY_TIMEOUT_MILLIS) {
-            it.startsWith(request) || (it.size >= 3 && it[0] == 0xFF.toByte() && it[2] == request[0])
+            it.startsWith(request) || isRefusal(it)
         }
-        if (reply?.startsWith(request) == true) return reply
-        FileLog.i(if (reply == null) "no reply to ${request.hex()}" else "watch refused ${request.hex()}: ${reply.hex()}")
-        return null
+        if (reply == null) {
+            FileLog.i("no reply to ${request.hex()}")
+            return null
+        }
+        if (!reply.startsWith(request)) {
+            FileLog.i("watch refused ${request.hex()}: ${reply.hex()}")
+            return null
+        }
+        return reply
     }
 
     suspend fun write(frame: ByteArray) {
@@ -83,8 +100,8 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     suspend fun awaitNotification(uuid: UUID, timeoutMillis: Long, accept: (ByteArray) -> Boolean): ByteArray? {
         checkAlive()
         return withTimeoutOrNull(timeoutMillis) {
-            var value: ByteArray
-            do value = channel(uuid).receive() while (!accept(value))
+            var value = channel(uuid).receive()
+            while (!accept(value)) value = channel(uuid).receive()
             value
         }
     }
@@ -102,14 +119,33 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
         val descriptor = characteristic(uuid).getDescriptor(WatchProtocol.CCC) ?: error("no CCC on $uuid")
         val done = CompletableDeferred<Int>().also { pendingDescriptor = it }
         checkAlive()
-        check(gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS) { "descriptor write rejected" }
-        withTimeout(10_000) { done.await() }
+        val result = gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+        check(result == BluetoothStatusCodes.SUCCESS) { "descriptor write rejected" }
+        val status = withTimeout(10_000) { done.await() }
+        // Only logged: on a shared link G-SHOCK MOVE may have turned them on already.
+        if (status != BluetoothGatt.GATT_SUCCESS) FileLog.i("notifications on $uuid: status $status")
+    }
+
+    private suspend fun prepare(callback: Callback) {
+        withTimeout(CONNECT_TIMEOUT_MILLIS) { callback.connected.await() }
+        // On a shared link G-SHOCK MOVE has already agreed the size.
+        if (own) enlargePackets()
+        discover()
+        enableNotify(WatchProtocol.ALL_FEATURES)
+    }
+
+    /** Without this a notification is cut at 20 bytes. */
+    private suspend fun enlargePackets() {
+        val agreed = CompletableDeferred<Int>().also { pendingMtu = it }
+        val mtu = if (gatt.requestMtu(MTU)) withTimeoutOrNull(5_000) { agreed.await() } else null
+        FileLog.i("connected, mtu ${mtu ?: "unchanged"}")
     }
 
     private suspend fun discover() {
         val discovered = CompletableDeferred<Int>().also { pendingServices = it }
         gatt.discoverServices()
-        withTimeout(15_000) { discovered.await() }
+        val status = withTimeout(15_000) { discovered.await() }
+        check(status == BluetoothGatt.GATT_SUCCESS) { "service discovery failed, status $status" }
     }
 
     private fun checkAlive() {
@@ -120,8 +156,9 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     private fun onLost(status: Int) {
         val cause = IllegalStateException("watch disconnected, status $status")
         lost = cause
-        listOfNotNull(pendingWrite, pendingDescriptor, pendingServices).forEach { it.completeExceptionally(cause) }
-        notifications.values.forEach { it.close(cause) }
+        val waiting = listOfNotNull(pendingWrite, pendingDescriptor, pendingServices, pendingMtu)
+        for (answer in waiting) answer.completeExceptionally(cause)
+        for (channel in notifications.values) channel.close(cause)
     }
 
     fun close() {
@@ -130,68 +167,76 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     }
 
     companion object {
-        /**
-         * The watch, through the link G-SHOCK MOVE holds. Null without that link: opening one from
-         * here needs a scan first, because the bonded record's address type never connects.
-         */
-        fun findWatch(context: Context): BluetoothDevice? =
-            context.getSystemService(BluetoothManager::class.java).getConnectedDevices(BluetoothProfile.GATT)
-                .firstOrNull { it.name?.startsWith("CASIO") == true }
+        // The largest a phone may ask for; the watch answers with what it can take.
+        private const val MTU = 517
 
-        /** Connects over the live link, runs [block], and always closes the session. */
-        suspend fun <T> use(context: Context, device: BluetoothDevice, block: suspend (WatchLink) -> T): T {
-            val connected = CompletableDeferred<Unit>()
-            val lock = Any()
-            var holder: WatchLink? = null
-            var earlyLoss: Int? = null
-            val callback = object : BluetoothGattCallback() {
-                override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                    Log.i(TAG, "connection state=$newState status=$status")
-                    if (newState == BluetoothProfile.STATE_CONNECTED) {
-                        connected.complete(Unit)
-                    } else {
-                        connected.completeExceptionally(IllegalStateException("could not connect, status $status"))
-                        // The link can drop before connectGatt has returned and holder is set.
-                        synchronized(lock) { holder?.onLost(status) ?: run { earlyLoss = status } }
-                    }
-                }
-
-                override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                    holder?.pendingServices?.complete(status)
-                }
-
-                override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-                    holder?.pendingWrite?.complete(status)
-                }
-
-                override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-                    holder?.pendingDescriptor?.complete(status)
-                }
-
-                override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-                    Log.d(TAG, "<- ${c.uuid.toString().take(8)} ${value.hex()}")
-                    holder?.channel(c.uuid)?.trySend(value)
-                }
-            }
+        /** Connects, or shares the live link; the caller closes it. [own] is true when no other app holds a link. */
+        suspend fun open(context: Context, device: BluetoothDevice, own: Boolean): WatchLink {
+            val callback = Callback()
             val gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-            val link = WatchLink(gatt)
-            synchronized(lock) {
-                holder = link
-                earlyLoss?.let(link::onLost)
-            }
+            val link = WatchLink(gatt, own)
+            callback.attach(link)
             try {
-                withTimeout(30_000) { connected.await() }
-                link.discover()
-                link.enableNotify(WatchProtocol.ALL_FEATURES)
-                return block(link)
-            } catch (e: TimeoutCancellationException) {
-                // It is a CancellationException, which would end the caller's coroutine without an error.
-                throw IllegalStateException("the watch did not answer in time", e)
-            } finally {
+                failOnTimeout { link.prepare(callback) }
+                return link
+            } catch (e: Throwable) {
                 link.close()
+                throw e
             }
+        }
+    }
+
+    /** Passes Android's answers on to the calls waiting for them. */
+    private class Callback : BluetoothGattCallback() {
+        val connected = CompletableDeferred<Unit>()
+        private val lock = Any()
+
+        @Volatile
+        private var link: WatchLink? = null
+
+        // The link can drop before connectGatt has returned and there is a WatchLink to tell.
+        private var earlyLoss: Int? = null
+
+        fun attach(link: WatchLink) = synchronized(lock) {
+            this.link = link
+            earlyLoss?.let(link::onLost)
+        }
+
+        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            Log.i(TAG, "connection state=$newState status=$status")
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                connected.complete(Unit)
+                return
+            }
+            connected.completeExceptionally(IllegalStateException("could not connect, status $status"))
+            synchronized(lock) {
+                val link = link
+                if (link == null) earlyLoss = status else link.onLost(status)
+            }
+        }
+
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            link?.pendingMtu?.complete(mtu)
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            link?.pendingServices?.complete(status)
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            link?.pendingWrite?.complete(status)
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            link?.pendingDescriptor?.complete(status)
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+            Log.d(TAG, "<- ${c.uuid.toString().take(8)} ${value.hex()}")
+            link?.channel(c.uuid)?.trySend(value)
         }
     }
 }
 
-private fun ByteArray.startsWith(prefix: ByteArray) = size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
+    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
