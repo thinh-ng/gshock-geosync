@@ -4,8 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -16,6 +19,9 @@ import kotlinx.coroutines.withTimeout
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd city --ed lat 21.03 --ed lon 105.85
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd custom --es name TEST --ed lat 21.0 --ed lon 105.9 --ei port 2503
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd sync  (a full check; "quarter" for a quarter check)
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd steps  (logs the raw step data and leaves it on the watch)
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd clock --ei ms -500  (the watch's minute, asked that long after the next minute starts)
+ *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd lookout  (waits for the watch as after a missed check)
  *   am broadcast -n com.thinh.gshockgeo/.DebugReceiver --es cmd fix  (ignores recent fixes)
  */
 class DebugReceiver : BroadcastReceiver() {
@@ -74,6 +80,22 @@ class DebugReceiver : BroadcastReceiver() {
                         link.write(frame.trim().split(" ").map { it.toInt(16).toByte() }.toByteArray())
                     }
                 }
+            }
+
+            "lookout" -> Lookout.start(context)
+
+            "steps" -> WatchSession.use(context) { link ->
+                val hex = StepLog.peek(link)?.hex() ?: "nothing"
+                hex.chunked(3000).forEach { Log.i(TAG, "steps: $it") }
+            }
+
+            "clock" -> WatchSession.use(context) { link ->
+                val nextMinute = LocalTime.now().truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
+                val askAt = nextMinute.plus(intent.getIntExtra("ms", 0).toLong(), ChronoUnit.MILLIS)
+                delay(ChronoUnit.MILLIS.between(LocalTime.now(), askAt))
+                val asked = LocalTime.now()
+                val minute = StepLog.peek(link)?.getOrNull(6)?.toInt()?.inv()?.and(0xFF)
+                Log.i(TAG, "clock: asked $asked, watch minute $minute")
             }
 
             "raw" -> {

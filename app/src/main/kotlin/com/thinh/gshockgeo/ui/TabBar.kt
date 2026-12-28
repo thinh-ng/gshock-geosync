@@ -19,8 +19,8 @@ import com.thinh.gshockgeo.ui.components.Text
 
 private enum class Tab(val page: Page, val label: String, val icon: String) {
     WATCH(Page.HOME, "Watch", "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0M12 9v3l2 1M9 6l1-4h4l1 4M9 18l1 4h4l1-4"),
-    TIDE(Page.TIDE, "Tide", "M2 9c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3M2 17c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3"),
     ACTIVITY(Page.ACTIVITY, "Activity", "M5 20v-6M12 20V5M19 20V10"),
+    TIDE(Page.TIDE, "Tide", "M2 9c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3M2 17c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3"),
     SETTINGS(
         Page.SETTINGS,
         "Settings",

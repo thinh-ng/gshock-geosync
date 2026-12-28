@@ -49,7 +49,7 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
 
         model.reach == Reach.AWAY -> {
             title = "Watch not found"
-            detail = if (waiting == 0) lastRight else waitingText(waiting)
+            detail = "Press any button on the watch. ${if (waiting == 0) lastRight else waitingText(waiting)}"
         }
 
         model.reach == Reach.CONNECTING -> {

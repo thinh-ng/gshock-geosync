@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -15,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.thinh.gshockgeo.ui.components.TitleBar
 import com.thinh.gshockgeo.ui.components.Toast
@@ -59,9 +62,13 @@ fun AppFrame(model: WatchModel, openBluetooth: () -> Unit, shareLog: () -> Unit)
             }
             Toast(model.message, Modifier.align(Alignment.BottomCenter))
         }
-        TabBar(page, onOpen = navigation::openTab)
+        // The keyboard leaves little room for the page.
+        if (!isTyping()) TabBar(page, onOpen = navigation::openTab)
     }
 }
+
+@Composable
+private fun isTyping(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 @Composable
 private fun ScrollingColumn(content: @Composable ColumnScope.() -> Unit) {

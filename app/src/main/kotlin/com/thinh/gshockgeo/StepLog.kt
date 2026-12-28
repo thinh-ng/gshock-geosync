@@ -5,7 +5,6 @@ import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.time.DateTimeException
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -13,6 +12,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Steps and calories the watch counted in the hour that starts at [start]. */
 data class StepHour(val start: Instant, val steps: Int, val calories: Int)
@@ -43,21 +44,64 @@ object StepLog {
      */
     suspend fun fetch(context: Context, link: WatchLink): Boolean {
         context.prefs().edit().putLong("tried_at", System.currentTimeMillis()).apply()
+        var saved = false
+        read(link) { payload ->
+            val report = payload?.let { parse(it, ZoneId.systemDefault()) }
+            if (report == null) {
+                FileLog.i("no usable step data: ${payload?.hex()?.take(80)}")
+                return@read CMD_ABORT
+            }
+            save(context, report)
+            saved = true
+            FileLog.i("steps today ${report.stepsToday}, ${report.hours.size} hours read")
+            if (CasioData.moveInstalled(context)) CMD_ABORT else CMD_DONE
+        }
+        return saved
+    }
+
+    /** The raw step data, left on the watch. */
+    suspend fun peek(link: WatchLink): ByteArray? {
+        var data: ByteArray? = null
+        read(link) { payload ->
+            data = payload
+            CMD_ABORT
+        }
+        return data
+    }
+
+    /**
+     * [use] returns the command that ends the read. It is sent whatever happens: a read left open blocks every
+     * later one until the watch disconnects.
+     */
+    private suspend fun read(link: WatchLink, use: (ByteArray?) -> Byte) {
         link.enableNotify(WatchProtocol.DATA_REQUEST)
         link.enableNotify(WatchProtocol.CONVOY)
         link.drain(WatchProtocol.CONVOY)
-        link.send(CMD_REQUEST)
-        val payload = link.awaitNotification(WatchProtocol.CONVOY, REPLY_MILLIS) { it.isNotEmpty() }
-        val report = payload?.let { parse(it, ZonedDateTime.now()) }
-        if (report == null) {
-            FileLog.i("no usable step data: ${payload?.hex()?.take(80)}")
-            link.send(CMD_ABORT)
-            return false
+        var ending = CMD_ABORT
+        try {
+            start(link)
+            ending = use(link.awaitNotification(WatchProtocol.CONVOY, REPLY_MILLIS) { it.isNotEmpty() })
+        } finally {
+            withContext(NonCancellable) { end(link, ending) }
         }
-        save(context, report)
-        link.send(if (CasioData.moveInstalled(context)) CMD_ABORT else CMD_DONE)
-        FileLog.i("steps today ${report.stepsToday}, ${report.hours.size} hours read")
-        return true
+    }
+
+    private suspend fun start(link: WatchLink) {
+        try {
+            link.send(CMD_REQUEST)
+        } catch (_: IllegalStateException) {
+            // Refused while an earlier read, perhaps of an app that was killed, is still open.
+            end(link, CMD_ABORT)
+            link.send(CMD_REQUEST)
+        }
+    }
+
+    private suspend fun end(link: WatchLink, command: Byte) {
+        try {
+            link.send(command)
+        } catch (e: IllegalStateException) {
+            FileLog.i("step read not closed: ${e.message}")
+        }
     }
 
     private suspend fun WatchLink.send(command: Byte) {
@@ -67,17 +111,14 @@ object StepLog {
 
     /**
      * Inverted bytes: length, date and hour, today's steps and calories, then one block of hourly steps and
-     * one of calories, newest hour first. Whether the date is local or UTC is not documented, so the clock
-     * nearer to it is taken. Null when bytes are missing: hours that were cut off must stay on the watch.
+     * one of calories, newest hour first. The date is in UTC, whatever the watch shows. Null when bytes are
+     * missing: hours that were cut off must stay on the watch.
      */
-    fun parse(raw: ByteArray, now: ZonedDateTime): StepReport? {
+    fun parse(raw: ByteArray, zone: ZoneId): StepReport? {
         if (raw.size < HEADER_BYTES) return null
         val data = Payload(raw)
         if (raw.size < LENGTH_BYTES + data.word(0)) return null
-        val stamp = data.stamp() ?: return null
-        val utc = now.withZoneSameInstant(ZoneOffset.UTC)
-        val nearest = listOf(now, utc).map { it.toLocalDateTime() }.minBy { Duration.between(it, stamp).abs() }
-        val at = now.plus(Duration.between(nearest, stamp))
+        val at = data.stamp()?.atOffset(ZoneOffset.UTC)?.atZoneSameInstant(zone) ?: return null
 
         val blocks = data.blocks()
         val thisHour = at.truncatedTo(ChronoUnit.HOURS).toInstant()

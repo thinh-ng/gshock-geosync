@@ -46,10 +46,17 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0)
         private set
     private var pairingWork: Job? = null
+    private var onScreen = false
 
     init {
         viewModelScope.launch {
-            WatchSync.checks.drop(1).collect { revision++ }
+            var syncedAt = WatchSync.status(app).syncedAt
+            WatchSync.checks.drop(1).collect {
+                revision++
+                val reached = WatchSync.status(app).syncedAt != syncedAt
+                syncedAt = WatchSync.status(app).syncedAt
+                if (reached && onScreen && reach == Reach.AWAY) connect()
+            }
         }
     }
 
@@ -58,12 +65,14 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun onScreen() {
+        onScreen = true
         WatchSession.keepOpen()
         connect()
     }
 
     /** Outlives the screen: the connection has to be closed after it is gone. */
     fun offScreen() {
+        onScreen = false
         WatchSession.letGo()
         closing.launch { WatchSession.closeIdle() }
     }
@@ -193,7 +202,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
             reach = Reach.BLUETOOTH_OFF
             return null
         }
-        if (WatchSession.pairedWatch(app) == null) {
+        if (!WatchSession.isPaired(app)) {
             reach = Reach.NOT_PAIRED
             return null
         }

@@ -22,6 +22,7 @@ The watch ties these frames together:
 - A `09` on its own erases the location.
 - A `1D` or `1E` blanks both city names, shown as `???????`.
 - A `24` on its own is dropped.
+- A read of `09` is refused, so an app cannot see how far the watch's clock has drifted.
 
 They are therefore always written together, in the official app's order: `1D`, `1E`, `24`, `1F`, `09`.
 
@@ -35,6 +36,9 @@ A station is a 1009-byte record, sent through the Convoy characteristic (`26eb00
 `2E 02` selects the station: `04` is an uploaded one, with its id at bytes 5-6, and `01` is the built-in USER-1 point.
 Casio's ids run from 864 to 3364. The app's ids sit above them and are derived from the record's contents, so a
 changed record always has a new id.
+
+The record's tide phases are on the station's own clock for Japanese and US stations and in UTC for all others. The
+last byte tells them apart: `7` is UTC.
 
 ## Settings, steps and pairing
 

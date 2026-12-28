@@ -56,9 +56,31 @@ class PlacesTest {
         assertEquals(emptyList<City>(), Cities.search(cities, "  "))
     }
 
-    @Test fun `moon age follows known new and full moons`() {
-        assertTrue(Moon.age(Instant.parse("2026-08-12T17:37:00Z")).let { it < 1 || it > 28.5 })
-        assertEquals("Full moon", Moon.phase(Moon.age(Instant.parse("2026-12-24T01:28:00Z"))))
+    @Test fun `moon phase follows known new and full moons`() {
+        val newMoon = Moon.phase(Instant.parse("2026-08-12T17:37:00Z"))
+        assertEquals(0.0, minOf(newMoon, 1 - newMoon), 0.03)
+        assertEquals(0.5, Moon.phase(Instant.parse("2026-12-24T01:28:00Z")), 0.03)
+    }
+
+    /** The table's columns with one M2 wave: `<TimeDiff>` at 6, phases from 69, `<HcT>` at 129. */
+    private fun station(timeDiff: String, phaseKind: String, m2Phase: String): TidePort {
+        val fields = MutableList(133) { "0" }
+        val m2 = TideCurve.NAMES.indexOf("M2")
+        mapOf(1 to "1", 2 to "TEST", 6 to timeDiff, 8 to "10D", 9 + m2 to "100", 69 + m2 to m2Phase, 129 to phaseKind)
+            .forEach { (at, value) -> fields[at] = value }
+        return TidePorts.parse(sequenceOf("header", fields.joinToString(","))).single()
+    }
+
+    @Test fun `phases are on the station's clock for US and Japanese stations and in UTC for the others`() {
+        fun firstHigh(port: TidePort) =
+            port.curve().extremes(winter, winter.plus(1, ChronoUnit.DAYS)).first { it.high }.at
+
+        // San Juan is in both of Casio's sources; M2 moves 28.984 degrees an hour.
+        val us = firstHigh(station("-4", "6", "264.2"))
+        val other = firstHigh(station("-4", "7", "20.1"))
+        assertTrue(ChronoUnit.MINUTES.between(us, other).let { abs(it) } <= 4)
+        assertEquals(firstHigh(station("9", "3", "0")), firstHigh(station("9", "1", "0")))
+        assertTrue(ChronoUnit.HOURS.between(firstHigh(station("9", "3", "0")), firstHigh(station("9", "7", "0"))) != 0L)
     }
 
     private fun curve(vararg waves: Pair<String, Double>, hours: Int = 0) =
@@ -95,10 +117,10 @@ class PlacesTest {
 }
 
 class StepLogTest {
-    private fun payload(steps: List<Int>, calories: List<Int>, total: Int, hour: Int): ByteArray {
+    private fun payload(steps: List<Int>, calories: List<Int>, total: Int, utcHour: Int): ByteArray {
         fun word(v: Int) = listOf(v and 0xFF, v shr 8 and 0xFF)
         val body =
-            listOf(26, 12, 28, hour, 20) + word(total and 0xFFFF) + word(total ushr 16) + word(300) +
+            listOf(26, 12, 28, utcHour, 20) + word(total and 0xFFFF) + word(total ushr 16) + word(300) +
                 listOf(0, 0, 0, 0, 0) +
                 listOf(4) + word(steps.size * 2) + steps.flatMap(::word) + listOf(5) + word(calories.size * 2) +
                 calories.flatMap(::word)
@@ -113,8 +135,8 @@ class StepLogTest {
 
     @Test fun `hours run back from the time in the header`() {
         val report = StepLog.parse(
-            payload(listOf(500, 0xFFFE, 700), listOf(20, 255, 30), 1_500, 10),
-            now,
+            payload(listOf(500, 0xFFFE, 700), listOf(20, 255, 30), 1_500, 3),
+            hanoi,
         )!!
         assertEquals(1_500, report.stepsToday)
         assertEquals(300, report.caloriesToday)
@@ -128,27 +150,36 @@ class StepLogTest {
         )
     }
 
-    @Test fun `a header in UTC is moved to local time`() =
-        assertEquals(10, StepLog.parse(payload(listOf(1), listOf(1), 1, 3), now)!!.at.hour)
+    @Test fun `a header sent by the watch at 22_46 in Hanoi reads as that`() {
+        val raw = bytesOf("ef ff e5 f3 e3 f0 d1 7d c5 ff ff 3e fe 35 f8 f5 fd ff")
+        val report = StepLog.parse(raw, hanoi)!!
+        assertEquals("2026-12-28T22:46", report.at.toLocalDateTime().toString())
+        assertEquals(listOf(14_978, 449, 0), listOf(report.stepsToday, report.caloriesToday, report.hours.size))
+    }
+
+    @Test fun `an hour the watch sent without steps counts as 0`() {
+        val raw = bytesOf("e5 ff e5 f3 e3 ef f9 7d c5 ff ff 3e fe 35 f8 f5 fd ff fb fd ff 01 00 fa fd ff 01 00")
+        assertEquals(listOf(hour(22, 0, 0)), StepLog.parse(raw, hanoi)!!.hours)
+    }
 
     @Test fun `no steps today is not a huge number`() =
-        assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 10), now)!!.stepsToday)
+        assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 3), hanoi)!!.stepsToday)
 
     @Test fun `short or impossible data is refused`() {
-        assertNull(StepLog.parse(ByteArray(5), now))
-        assertNull(StepLog.parse(ByteArray(40), now))
+        assertNull(StepLog.parse(ByteArray(5), hanoi))
+        assertNull(StepLog.parse(ByteArray(40), hanoi))
     }
 
     @Test fun `data cut off on the way is refused`() {
-        val whole = payload(listOf(500, 700), listOf(20, 30), 1_500, 10)
-        assertNull(StepLog.parse(whole.copyOf(20), now))
-        assertNull(StepLog.parse(whole.copyOf(whole.size - 1), now))
+        val whole = payload(listOf(500, 700), listOf(20, 30), 1_500, 3)
+        assertNull(StepLog.parse(whole.copyOf(20), hanoi))
+        assertNull(StepLog.parse(whole.copyOf(whole.size - 1), hanoi))
     }
 
     @Test fun `the same hour read in another time zone is still the same hour`() {
-        val tokyo = now.withZoneSameInstant(ZoneId.of("Asia/Tokyo"))
-        val before = StepLog.parse(payload(listOf(500), listOf(20), 500, 10), now)!!
-        val after = StepLog.parse(payload(listOf(500), listOf(20), 500, 12), tokyo)!!
+        val sent = payload(listOf(500), listOf(20), 500, 3)
+        val before = StepLog.parse(sent, hanoi)!!
+        val after = StepLog.parse(sent, ZoneId.of("Asia/Tokyo"))!!
         assertEquals(before.hours, after.hours)
     }
 

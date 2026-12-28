@@ -10,9 +10,8 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Tide height from a station's 60 harmonic constants. The order of the constants (the Japan Meteorological
- * Agency's list) and the clock their phases refer to are assumptions: Casio documents neither, and the curve
- * has not been compared with the watch yet.
+ * Tide height from a station's 60 harmonic constants, in the order of the Japan Meteorological Agency's list.
+ * The phases refer to a clock [phaseHours] ahead of UTC.
  */
 class TideCurve(
     private val mean: Double,
@@ -23,7 +22,6 @@ class TideCurve(
     class Extreme(val at: Instant, val high: Boolean)
 
     fun height(at: Instant): Double {
-        // The phases are lags on the station's own clock, so the arguments are taken at its wall time.
         val hours = Duration.between(J2000, at).toMillis() / 3_600_000.0 + phaseHours
         val sky = Sky(hours)
         return mean + CONSTITUENTS.indices.sumOf { i ->

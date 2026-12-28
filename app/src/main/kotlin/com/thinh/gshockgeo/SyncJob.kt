@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -32,6 +33,10 @@ class SyncJob : JobService() {
                 throw e
             } catch (e: Exception) {
                 WatchSync.onFailure(this@SyncJob, request.reason, e)
+            } finally {
+                // A check can end without using the connection made for it. A queued one still needs it.
+                val last = synchronized(lock) { queued == null }
+                if (last) withContext(NonCancellable) { WatchSession.closeIdle() }
             }
             // WatchSync asks for its own retry; the next quarter's check covers the rest.
             jobFinished(params, false)

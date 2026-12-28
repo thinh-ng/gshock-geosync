@@ -74,7 +74,8 @@ private fun Figure(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun StepHistory(days: List<StepDay>, goal: Int?) {
     val steps = days.map { it.steps }
-    val average = steps.average().roundToInt()
+    // A day without data is a day the app did not read, not a day without steps.
+    val average = steps.filter { it > 0 }.ifEmpty { listOf(0) }.average().roundToInt()
     BarChart(steps, goal, description = "Steps per day, average $average")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("${days.size - 1} days ago", style = Look.small)
