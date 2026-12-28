@@ -57,20 +57,17 @@ class DebugReceiver : BroadcastReceiver() {
                 val id = intent.getIntExtra("id", 9001)
                 val base = intent.getIntExtra("port", 0)
                 val station = TidePorts.byId(context, base)?.relocated(id, name, lat, lon) ?: TidePort.flat(id, name, lat, lon)
-                val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
-                WatchLink.use(context, device) { link -> Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station, ZoneRule.currentOffset())}") }
+                WatchSession.use(context) { link -> Log.i(TAG, "custom upload ok=${TideTransfer.upload(link, station, ZoneRule.currentOffset())}") }
             }
             "rawwrite" -> {
-                val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
-                WatchLink.use(context, device) { link ->
+                WatchSession.use(context) { link ->
                     for (frame in intent.getStringExtra("hex")!!.split(",")) {
                         link.write(frame.trim().split(" ").map { it.toInt(16).toByte() }.toByteArray())
                     }
                 }
             }
             "raw" -> {
-                val device = WatchLink.findWatch(context) ?: return Unit.also { Log.e(TAG, "no watch") }
-                WatchLink.use(context, device) { link ->
+                WatchSession.use(context) { link ->
                     for (frame in intent.getStringExtra("hex")!!.split(",")) {
                         link.read(frame.trim().split(" ").map { it.toInt(16).toByte() }.toByteArray())
                     }

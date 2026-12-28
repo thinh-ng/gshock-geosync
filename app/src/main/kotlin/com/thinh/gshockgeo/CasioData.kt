@@ -2,7 +2,12 @@ package com.thinh.gshockgeo
 
 import android.content.Context
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * Casio's tables are Casio's data, so they are not shipped here: they are read from the G-SHOCK MOVE app
@@ -10,6 +15,8 @@ import java.util.zip.ZipFile
  * them away.
  */
 object CasioData {
+    const val TIDES_COPY = "tide_table.csv"
+    const val ZONES_COPY = "zone_table.csv"
     private const val CASIO_APP = "com.casio.gshockmove"
 
     /**
@@ -28,6 +35,35 @@ object CasioData {
             .onSuccess { FileLog.i("$name: ${it.size} rows from the saved copy") }
             .onFailure { FileLog.i("$name saved copy: $it") }
             .getOrDefault(emptyList())
+    }
+
+    fun moveInstalled(context: Context) = runCatching { context.packageManager.getApplicationInfo(CASIO_APP, 0) }.isSuccess
+
+    fun hasTides(context: Context) = File(context.filesDir, TIDES_COPY).exists()
+    fun hasZones(context: Context) = File(context.filesDir, ZONES_COPY).exists()
+
+    fun export(context: Context, output: OutputStream) = ZipOutputStream(output).use { zip ->
+        for (name in listOf(TIDES_COPY, ZONES_COPY)) {
+            val copy = File(context.filesDir, name)
+            check(copy.exists()) { "$name is not saved on this phone" }
+            zip.putNextEntry(ZipEntry(name))
+            copy.inputStream().use { it.copyTo(zip) }
+        }
+    }
+
+    /** Takes nothing unless both tables are in the file and readable. */
+    fun import(context: Context, input: InputStream) {
+        val files = ZipInputStream(input).use { zip ->
+            generateSequence { zip.nextEntry }.filter { it.name == TIDES_COPY || it.name == ZONES_COPY }.associate { it.name to zip.readBytes() }
+        }
+        val tides = files[TIDES_COPY] ?: error("the file has no tide stations")
+        val zones = files[ZONES_COPY] ?: error("the file has no time zones")
+        check(TidePorts.parse(tides.decodeToString().lineSequence()).isNotEmpty()) { "the tide stations cannot be read" }
+        check(CasioZones.parse(zones.decodeToString().lineSequence()).isNotEmpty()) { "the time zones cannot be read" }
+        File(context.filesDir, TIDES_COPY).writeBytes(tides)
+        File(context.filesDir, ZONES_COPY).writeBytes(zones)
+        TidePorts.forget()
+        CasioZones.forget()
     }
 
     private fun readFromApp(context: Context, name: String): ByteArray {

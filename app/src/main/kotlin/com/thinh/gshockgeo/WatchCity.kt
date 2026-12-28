@@ -48,9 +48,13 @@ object CasioZones {
 
     @Volatile private var cache: List<Row>? = null
 
-    /** The city home time should hold in this zone, or null when Casio's table cannot be read. */
+    fun forget() {
+        cache = null
+    }
+
+    /** The Casio city that keeps this zone's time, or null when Casio's table cannot be read. */
     fun find(context: Context, zone: TimeZone = TimeZone.getDefault()): WatchCity? {
-        val rows = cache ?: CasioData.table(context, "dst_city_ht.txt", "zone_table.csv", ::parse).also { if (it.isNotEmpty()) cache = it }
+        val rows = cache ?: CasioData.table(context, "dst_city_ht.txt", CasioData.ZONES_COPY, ::parse).also { if (it.isNotEmpty()) cache = it }
         return choose(rows, zone, System.currentTimeMillis()) { a, b -> IcuTimeZone.getCanonicalID(a) == IcuTimeZone.getCanonicalID(b) }
     }
 

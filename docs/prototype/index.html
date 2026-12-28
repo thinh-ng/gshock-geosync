@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GeoSync app prototype</title>
+<meta name="claude:search" content="Clickable phone mock-up of GeoSync, a companion app for a Casio GBX-100 watch. Every screen (watch, tide, activity, settings, alarms, timers, world time, pairing, log) in two looks, watch-like and standard Android, side by side on a wide window. Pick a watch state to see how the app behaves when the watch is away or not paired.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oxanium:wght@500;600;700&family=Roboto:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:#0b4a63;--sea2:#083a4f;--foam:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--foam);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding:24px 16px 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+.side h1{margin:0 0 8px;font:600 34px/1.05 Oxanium,sans-serif}
+.side p{margin:0 0 16px;max-width:60ch}
+.side h2{margin:16px 0 8px;font-size:16px;font-weight:600}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{min-height:44px;padding:0 14px;border:1px solid #ffffff66;border-radius:8px;background:none}
+.pick button[aria-pressed=true]{background:#fff;color:#083a4f;border-color:#fff}
+.phones{display:flex;gap:28px;justify-content:center}
+.phones figure{margin:0;width:100%;max-width:390px}
+.phones figcaption{margin-bottom:8px;font-weight:600}
+@media(max-width:759px){.list{order:3}}
+@media(min-width:760px){.wrap{grid-template:auto 1fr/minmax(200px,260px) minmax(0,1fr);row-gap:0}.phones{grid-area:1/2/3/3}}
+@media(max-width:1119px){.wide{display:none}.phones.both figure:nth-child(2){display:none}}
+
+/* phone */
+.phone{height:790px;border-radius:34px;border:8px solid #05161e;overflow:hidden;display:flex;flex-direction:column;position:relative;background:var(--bg);color:var(--ink);font-family:var(--font)}
+.view{flex:1;overflow-y:auto;scrollbar-width:none;padding:0 16px 24px}
+.top{display:flex;align-items:center;gap:4px;min-height:60px;padding:8px 16px 0}
+.top h2{margin:0;font:var(--title)}
+.back{width:44px;height:44px;margin-left:-12px;border:0;background:none;display:grid;place-items:center}
+.nav{display:flex;background:var(--navbg);border-top:var(--navline)}
+.nav button{flex:1;min-height:64px;border:0;background:none;color:var(--soft);font-size:13px;display:grid;justify-items:center;align-content:center;gap:4px}
+.nav button[aria-current]{color:var(--on);font-weight:600}
+.nav svg,.back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.phone h3{margin:24px 0 8px;font:var(--h3);color:var(--h3c)}
+.phone p{margin:8px 0;color:var(--soft);font-size:15px}
+.toast{position:absolute;left:16px;right:16px;bottom:76px;padding:12px 16px;border-radius:var(--r);background:var(--toast);color:var(--toastink);font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+
+.rows{background:var(--card);border-radius:var(--r);overflow:hidden;border-block:var(--line0)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px var(--px);border:0;border-top:var(--line);background:none;text-align:left}
+.row:first-child{border-top:0}
+.row .t{flex:1}.row .t small{display:block;color:var(--soft);font-size:14px;line-height:1.35}
+.row .v{color:var(--soft);text-align:right}
+.row .go{color:var(--soft);font-size:22px;line-height:1}
+.tag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid currentColor;border-radius:4px;font-size:13px;color:var(--warn);white-space:nowrap}
+p .tag{margin:0 6px 0 0}
+input[role=switch]{appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:var(--sr);background:var(--off);border:2px solid var(--offline);position:relative;cursor:pointer}
+input[role=switch]::after{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:var(--sr);background:var(--offline);transform:translateY(-50%);transition:left .15s}
+input[role=switch]:checked{background:var(--on);border-color:var(--on)}
+input[role=switch]:checked::after{left:24px;width:20px;height:20px;background:var(--onink)}
+.f{min-height:44px;max-width:100%;padding:0 10px;border:1px solid var(--offline);border-radius:var(--fr);background:var(--field);color:var(--ink);font-size:16px}
+.row .f{flex:none;max-width:52%}
+.full{width:100%}
+.num{width:84px;text-align:right}
+.btn{min-height:46px;padding:0 18px;border:0;border-radius:var(--br);background:var(--on);color:var(--onink);font-weight:600}
+.btn.alt{background:none;color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
+.btn.bad{background:var(--bad);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.seg{display:flex;border:1px solid var(--offline);border-radius:var(--br);overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none}
+.seg button+button{border-left:1px solid var(--offline)}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--onink);font-weight:600}
+.big{font:var(--digits);font-variant-numeric:tabular-nums}
+
+/* home face */
+.face{background:var(--face);color:var(--faceink);border-radius:var(--facer);padding:16px;margin-top:4px;border:var(--facebd)}
+.face .line{display:flex;justify-content:space-between;gap:8px;font:var(--facetx)}
+.face .clock{display:flex;align-items:baseline;gap:8px;font:var(--clock);font-variant-numeric:tabular-nums;margin:6px 0}
+.face .clock small{font-size:.45em}
+.face svg{display:block;width:100%}
+.curve{fill:var(--tidefill);stroke:var(--tide);stroke-width:2.5}
+.axis{stroke:var(--grid);stroke-width:1}
+.now{stroke:var(--nowc);stroke-width:2}.dot{fill:var(--nowc)}
+.lab{font-size:13px;fill:var(--facesoft)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.facts div{font-size:14px}.facts b{display:block;font:var(--fact);font-variant-numeric:tabular-nums}
+.stat{display:flex;align-items:center;gap:12px;padding:14px 0 4px}
+.stat .t{flex:1}.stat b{display:block;font-weight:600}
+.stat small{display:block;color:var(--soft);font-size:14px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:130px;margin-top:12px}
+.bars i{flex:1;background:var(--bar);border-radius:var(--barr)}.bars i.hit{background:var(--on)}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:14px}
+.log{font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+ol.steps{margin:8px 0;padding-left:22px}ol.steps li{margin:10px 0}
+
+/* look 1: the watch: resin case, reflective LCD */
+.lcd{color-scheme:dark;--font:Barlow,sans-serif;--bg:#22282a;--ink:#f1f4ef;--soft:#b3bdb8;--title:600 22px/1.2 Oxanium,sans-serif;--h3:600 17px/1.3 Oxanium,sans-serif;--h3c:#f1f4ef;
+--card:none;--px:0px;--r:4px;--line:1px solid #434c4e;--line0:1px solid #434c4e;--navbg:#191e20;--navline:0;--on:#6fc6e6;--onink:#0b1c23;--off:#191e20;--offline:#8b9793;--sr:3px;--fr:3px;--br:4px;--field:#191e20;--bad:#b3362b;--warn:#f0b95a;
+--toast:#f1f4ef;--toastink:#191e20;--digits:600 34px/1 Oxanium,sans-serif;
+--face:#b7c1b0;--faceink:#161b18;--facesoft:#2f3833;--facer:14px;--facebd:5px solid #101415;--facetx:600 16px/1.3 Oxanium,sans-serif;--clock:700 72px/1 Oxanium,sans-serif;--fact:600 21px/1.2 Oxanium,sans-serif;
+--tide:#161b18;--tidefill:#161b1833;--grid:#161b1855;--nowc:#0a5f86;--bar:#5b6668;--barr:0}
+/* look 2: Material 3 */
+.mat{--font:Roboto,system-ui,sans-serif;--bg:light-dark(#f5fafc,#0f1416);--ink:light-dark(#171c1f,#dee3e6);--soft:light-dark(#40484c,#bfc8cc);--title:400 24px/1.2 Roboto,sans-serif;--h3:500 15px/1.3 Roboto,sans-serif;--h3c:light-dark(#00677f,#85d2ee);
+--card:light-dark(#e9eff1,#1b2023);--px:16px;--r:20px;--line:1px solid light-dark(#f5fafc,#0f1416);--line0:0;--navbg:light-dark(#e9eff1,#1b2023);--navline:0;--on:light-dark(#00677f,#85d2ee);--onink:light-dark(#fff,#003543);--off:light-dark(#dee3e6,#303638);--offline:light-dark(#70787c,#899296);--sr:16px;--fr:8px;--br:23px;--field:light-dark(#f5fafc,#0f1416);--bad:#ba1a1a;--warn:light-dark(#7a4f00,#ffba45);
+--toast:light-dark(#2c3134,#dee3e6);--toastink:light-dark(#edf1f4,#2c3134);--digits:400 34px/1 Roboto,sans-serif;
+--face:light-dark(#b7eaff,#004e60);--faceink:light-dark(#001f28,#d9f4ff);--facesoft:light-dark(#0a3a49,#b7dbe8);--facer:28px;--facebd:0;--facetx:500 16px/1.3 Roboto,sans-serif;--clock:400 64px/1 Roboto,sans-serif;--fact:500 19px/1.2 Roboto,sans-serif;
+--tide:light-dark(#00677f,#85d2ee);--tidefill:light-dark(#00677f33,#85d2ee33);--grid:light-dark(#001f2833,#d9f4ff44);--nowc:light-dark(#8a3b00,#ffb68c);--bar:light-dark(#a9c4cd,#4a5c63);--barr:4px 4px 0 0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="side">
+    <h1>GeoSync app prototype</h1>
+    <p>Click through either phone. Times, tides, steps and runs are sample data. Screens marked <b>To test</b> depend on something not yet proven on the watch.</p>
+    <h2 id="lookh">Look</h2><div class="pick" id="look" role="group" aria-labelledby="lookh"></div>
+    <h2 id="stateh">Watch</h2><div class="pick" id="state" role="group" aria-labelledby="stateh"></div>
+  </div>
+  <div class="side list"><h2 id="jumph">Go to screen</h2><div class="pick" id="jump" role="group" aria-labelledby="jumph"></div></div>
+  <div class="phones" id="phones"></div>
+</main>
+<div id="live" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0');
+
+// name, country, lat, lon, zone, has a Casio tide station within 100 km
+const PLACES=[['Da Nang','Vietnam',16.07,108.22,'Asia/Ho_Chi_Minh',1],['Hanoi','Vietnam',21.03,105.85,'Asia/Ho_Chi_Minh',0],['Ho Chi Minh City','Vietnam',10.82,106.63,'Asia/Ho_Chi_Minh',1],['Nha Trang','Vietnam',12.25,109.19,'Asia/Ho_Chi_Minh',1],['Vung Tau','Vietnam',10.35,107.08,'Asia/Ho_Chi_Minh',1],['Bangkok','Thailand',13.75,100.5,'Asia/Bangkok',1],['Singapore','Singapore',1.35,103.82,'Asia/Singapore',1],['Tokyo','Japan',35.69,139.69,'Asia/Tokyo',1],['Osaka','Japan',34.69,135.5,'Asia/Tokyo',1],['Seoul','South Korea',37.57,126.98,'Asia/Seoul',1],['Hong Kong','Hong Kong',22.28,114.16,'Asia/Hong_Kong',1],['Denpasar','Indonesia',-8.65,115.22,'Asia/Makassar',1],['Sydney','Australia',-33.87,151.21,'Australia/Sydney',1],['Honolulu','United States',21.31,-157.86,'Pacific/Honolulu',1],['Las Vegas','United States',36.17,-115.14,'America/Los_Angeles',0],['San Diego','United States',32.72,-117.16,'America/Los_Angeles',1],['New York','United States',40.71,-74.01,'America/New_York',1],['London','United Kingdom',51.51,-.13,'Europe/London',0],['Paris','France',48.85,2.35,'Europe/Paris',0],['São Paulo','Brazil',-23.55,-46.64,'America/Sao_Paulo',1]]
+  .map(([name,country,lat,lon,zone,tide],id)=>({id,name,country,lat,lon,zone,tide}));
+const UTC={id:-1,name:'UTC',country:'',zone:'UTC'};
+const city=id=>id<0?UTC:PLACES[id];
+const ascii=s=>s.replace(/[đĐ]/g,'D').normalize('NFD').replace(/[^\x20-\x7e]/g,'').toUpperCase().slice(0,18);
+
+let S={look:'both',watch:'ok',screen:'home',pending:0,checked:12,
+  auto:true,every:60,world:-2,names:{},tidePlace:0,day:0,range:7,pair:0,confirm:'',
+  alarms:[{on:true,snz:true,t:'06:30'},{on:true,snz:false,t:'07:15'},{on:false,snz:false,t:'12:00'},{on:false,snz:false,t:'21:30'}],
+  timers:[{m:5,s:0},{m:1,s:30},{m:0,s:45}],repeat:4,
+  sound:true,vib:true,light:true,h24:true,offAt:'02:00',tideUnit:'m',hUnit:'cm',wUnit:'kg',cUnit:'kcal',
+  height:170,weight:65,birth:'1990-01-01',sex:'Male',wrist:'Left',
+  lap:1,lapOn:true,tTime:10,tTimeOn:true,tCal:100,tCalOn:false,pause:true,dist:'km',goalSteps:8000,goalKm:60,goalMin:600};
+const HOME=PLACES[0];
+const worldCity=()=>S.world===-2?UTC:city(S.world); // -2 is the automatic rule
+const watchName=c=>S.names[c.id]??ascii(c.name);
+
+const steps=Array.from({length:30},(_,i)=>i===29?6412:Math.round(5200+3600*Math.abs(Math.sin(i*1.7))+900*Math.cos(i)));
+const runs=[['Sat',5.2,'29:38'],['Wed',4.0,'23:12'],['Sun',7.5,'44:15']];
+
+function offsetMin(zone,at){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(at).map(x=>[x.type,+x.value]));
+  return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-at)/6e4)}
+const clock=(min,sec)=>{min=((Math.round(min)%1440)+1440)%1440;const h=Math.floor(min/60),m=pad(min%60);return S.h24?pad(h)+':'+m:(h%12||12)+':'+m+(sec?'':h<12?' am':' pm')};
+const hm=t=>{const[h,m]=t.split(':');return clock(+h*60+ +m)};
+// UTC midnight of the place's local date, `day` days from today
+function dayOf(p,day){const now=Date.now(),off=offsetMin(p.zone,now);const base=Math.floor((now+off*6e4)/864e5)*864e5+day*864e5;return{base,off:offsetMin(p.zone,base-off*6e4+432e5)}}
+function sun(p,day){const{base,off}=dayOf(p,day),d=new Date(base),n=(base-Date.UTC(d.getUTCFullYear(),0,0))/864e5,R=Math.PI/180;
+  const dec=-23.44*Math.cos(2*Math.PI/365*(n+10))*R,B=2*Math.PI*(n-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+  const ha=Math.acos((Math.sin(-.833*R)-Math.sin(p.lat*R)*Math.sin(dec))/(Math.cos(p.lat*R)*Math.cos(dec)))/R,noon=720-4*p.lon-eot+off;return[noon-4*ha,noon+4*ha]}
+function moon(p,day){const{base,off}=dayOf(p,day);return(((base-off*6e4+432e5-Date.UTC(2000,0,6,18,14))/864e5)%29.530588+29.530588)%29.530588}
+const phase=a=>a<1.5||a>28?'New moon':a<6?'Waxing crescent':a<9?'First quarter':a<13.3?'Waxing gibbous':a<16.3?'Full moon':a<20.5?'Waning gibbous':a<23.7?'Last quarter':'Waning crescent';
+function tideAt(p,ms){if(!p.tide)return 0;const t=ms/36e5,a=.45+(p.id%4)*.18;return 1.1+a*Math.cos(2*Math.PI*(t-p.lon/15)/12.42)+a*.45*Math.cos(2*Math.PI*(t-p.id)/23.93)}
+function tides(p,day){const{base,off}=dayOf(p,day),at=m=>tideAt(p,base+(m-off)*6e4),pts=[],ex=[];
+  for(let m=0;m<=1440;m+=20)pts.push(at(m));
+  if(p.tide)for(let m=2;m<1440;m+=2){const a=at(m-2),b=at(m),c=at(m+2);if(b>a&&b>=c)ex.push([m,b,'High']);if(b<a&&b<=c)ex.push([m,b,'Low'])}
+  return{pts,ex}}
+const level=h=>S.tideUnit==='m'?h.toFixed(1)+' m':(h*3.281).toFixed(1)+' ft';
+function graph(p,day,h=130){const{pts,ex}=tides(p,day),W=330,B=h-20,y=v=>p.tide?B-8-(v+.2)/3*(B-26):B*.6,x=m=>m/1440*W;
+  const line=pts.map((v,i)=>`${i?'L':'M'}${x(i*20).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const now=((Date.now()/6e4+offsetMin(p.zone,Date.now()))%1440);
+  return`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${p.tide?'Tide: '+ex.map(e=>`${e[2]} ${clock(e[0])}`).join(', '):'Flat tide'}">
+  <path class="curve" d="${line}L${W} ${B}L0 ${B}Z"/><line class="axis" x1="0" x2="${W}" y1="${B}" y2="${B}"/>
+  ${[0,360,720,1080].map(m=>`<text class="lab" x="${x(m)+2}" y="${h-4}">${clock(m)}</text>`).join('')}
+  ${day?'':`<line class="now" x1="${x(now)}" x2="${x(now)}" y1="4" y2="${B}"/><circle class="dot" r="5" cx="${x(now)}" cy="${p.tide?y(tideAt(p,Date.now())):B*.6}"/>`}</svg>`}
+
+// building blocks; K is the phone being drawn, so ids stay unique
+let K='';
+const id=p=>K+p.replace(/\W/g,'-');
+const get=path=>path.split('.').reduce((o,k)=>o[k],S);
+const TEST='<span class="tag">To test</span>';
+const link=(to,t,small='',v='')=>`<button type="button" class="row" id="${id('go'+to)}" data-go="${to}"><span class="t">${t}${small?`<small>${small}</small>`:''}</span><span class="v">${v}</span><span class="go" aria-hidden="true">›</span></button>`;
+const sw=(path,t,small='')=>`<label class="row" for="${id(path)}"><span class="t">${t}${small?`<small>${small}</small>`:''}</span><input type="checkbox" role="switch" id="${id(path)}" data-set="${path}"${get(path)?' checked':''}></label>`;
+const field=(path,t,type,small='',extra='')=>`<div class="row"><label class="t" for="${id(path)}">${t}${small?`<small>${small}</small>`:''}</label><input class="f${type==='number'?' num':''}" type="${type}" id="${id(path)}" data-set="${path}" value="${esc(get(path))}" ${extra}></div>`;
+const choose=(path,t,opts,small='')=>`<div class="row"><label class="t" for="${id(path)}">${t}${small?`<small>${small}</small>`:''}</label><select class="f" id="${id(path)}" data-set="${path}">${opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return`<option value="${v}"${v==get(path)?' selected':''}>${l}</option>`}).join('')}</select></div>`;
+const rows=(...r)=>`<div class="rows">${r.join('')}</div>`;
+const btn=(act,t,cls='',v='')=>`<button type="button" class="btn ${cls}" id="${id('b'+act+v)}" data-act="${act}" data-v="${v}">${t}</button>`;
+const seg=(path,opts,label)=>`<div class="seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" id="${id(path+v)}" data-act="seg" data-path="${path}" data-v="${v}" aria-pressed="${get(path)==v}">${l}</button>`).join('')}</div>`;
+
+function status(){
+  if(S.watch==='none')return['No watch paired','Pair your GBX-100 to start',btn('go','Pair','','pairing')];
+  if(S.watch==='away')return['Watch not found',S.pending?`${S.pending} change${S.pending>1?'s':''} will be sent when it is back in range`:`Last checked ${S.checked} min ago`,btn('sync','Try again','alt')];
+  if(!S.auto)return['Auto sync is off','The watch runs on its own',btn('sync','Sync once','alt')];
+  return['Watch is right',S.checked?`Checked ${S.checked} min ago, every ${S.every} min`:`Checked just now, every ${S.every} min`,btn('sync','Sync now','alt')]}
+
+const V={
+home:['GBX-100',()=>{const w=worldCity(),[r,s]=sun(HOME,0),a=moon(HOME,0),st=status(),al=S.alarms.filter(x=>x.on).map(x=>x.t).sort();
+  return`<div class="face"><div class="line"><span>${esc(watchName(HOME))}</span><span data-date="${HOME.zone}"></span></div>
+  <div class="clock"><span data-clock="${HOME.zone}"></span><small data-sec></small></div>
+  <div class="line"><span>${esc(watchName(w))}</span><span data-clock="${w.zone}"></span></div>
+  ${graph(HOME,0,120)}
+  <div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon age<b>${a.toFixed(1)}</b></div></div></div>
+  <div class="stat"><div class="t"><b>${st[0]}</b><small>${st[1]}</small></div>${st[2]}</div>
+  <h3>On the watch</h3>${rows(link('alarms','Alarms','',al.length?al.map(hm).join(', '):'All off'),link('world','World time','',esc(watchName(w))),link('timers','Interval timer','',`${S.timers.length} timers, ${S.repeat} times`))}`}],
+tide:['Tide',()=>{const p=PLACES[S.tidePlace],{ex}=tides(p,S.day),[r,s]=sun(p,S.day),a=moon(p,S.day),d=new Date(dayOf(p,S.day).base);
+  const label=S.day===0?'Today':S.day===1?'Tomorrow':S.day===-1?'Yesterday':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+  return`${rows(link('place',esc(p.name),p.id===HOME.id?'Where the watch is now':'Shown on the phone only, the watch stays on '+HOME.name))}
+  <div class="acts" style="align-items:center;justify-content:space-between">${btn('day','Earlier','alt','-1')}<b>${label}</b>${btn('day','Later','alt','1')}</div>
+  <div class="acts"><label for="${id('date')}" style="flex:1;align-self:center">Go to date</label><input class="f" type="date" id="${id('date')}" data-date-pick value="${d.toISOString().slice(0,10)}"></div>
+  <div class="face" style="margin-top:16px">${graph(p,S.day,170)}<div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon age<b>${a.toFixed(1)}</b></div></div></div>
+  <h3>High and low</h3>${p.tide?rows(...ex.map(e=>`<div class="row"><span class="t">${e[2]} tide</span><span class="v">${level(e[1])}</span><b class="big" style="font-size:22px">${clock(e[0])}</b></div>`)):'<p>No usable tide station within 100 km, so the tide is flat here.</p>'}
+  <p>${phase(a)}. ${S.day?btn('today','Back to today','alt'):''}</p>`}],
+place:['Choose a place',()=>`<label for="${id('q')}">City or tide station</label><input class="f full" type="search" id="${id('q')}" data-search="tide" autocomplete="off"><p>This changes the phone's tide view only.</p><div id="${id('res')}">${results('tide','')}</div>`,'tide'],
+activity:['Activity',()=>{const t=steps[29],list=steps.slice(-S.range),max=Math.max(...list,S.goalSteps),km=x=>S.dist==='km'?x.toFixed(1)+' km':(x*.6214).toFixed(1)+' mi',avg=Math.round(list.reduce((a,b)=>a+b)/list.length);
+  return`<div class="stat"><div class="t"><span class="big">${t.toLocaleString('en')}</span><small>steps today, goal ${(+S.goalSteps).toLocaleString('en')}</small></div></div>
+  <div class="facts" style="margin-bottom:16px"><div>Goal<b>${Math.round(t/S.goalSteps*100)}%</b></div><div>Distance<b>${km(t*.00072)}</b></div><div>Energy<b>${S.cUnit==='kcal'?'214 kcal':'895 kJ'}</b></div></div>
+  ${seg('range',[[7,'7 days'],[30,'30 days']],'Period')}
+  <div class="bars" role="img" aria-label="Steps per day, average ${avg}">${list.map(v=>`<i class="${v>=S.goalSteps?'hit':''}" style="height:${v/max*100}%"></i>`).join('')}</div>
+  <div class="ends"><span>${S.range-1} days ago</span><span>Average ${avg.toLocaleString('en')}</span><span>Today</span></div>
+  <h3>Runs ${TEST}</h3>${rows(...runs.map(([d,k,t])=>{const[m,s]=t.split(':'),u=S.dist==='km'?k:k*.6214,pc=Math.round((+m*60+ +s)/u);return`<div class="row"><span class="t">${d}<small>${Math.floor(pc/60)}:${pad(pc%60)} per ${S.dist}</small></span><span class="v">${t}</span><b class="big" style="font-size:22px">${km(k)}</b></div>`}))}
+  <p>Read from the watch once a day and when you open this page. It stays on the phone.</p>`}],
+setup:['Settings',()=>`${rows(sw('auto','Auto sync','Keeps time, world time, sun location and tide right'),...(S.auto?[choose('every','Check every',[[15,'15 min'],[30,'30 min'],[60,'60 min']],'Connects, corrects, disconnects')]:[]))}
+  ${S.auto?'':'<p>No background checks and no Bluetooth connection. Changing a setting below still connects once to send it.</p>'}
+  <h3>Time and place</h3>${rows(link('hometime','Home time','Follows the phone',esc(watchName(HOME))),link('world','World time',S.world===-2?'Automatic':'',esc(watchName(worldCity()))))}
+  <h3>Watch</h3>${rows(link('alarms','Alarms'),link('timers','Interval timer'),link('sound','Sound and vibration'),link('display','Display and light'),link('units','Units'),link('profile','Profile'),link('training','Training and goals'))}
+  <h3>App</h3>${rows(link('pairing','Pairing','',S.watch==='none'?'Not paired':'GBX-100'),link('tables',"Casio's tables"),link('log','Phone check and log'))}`],
+hometime:['Home time',()=>`<div class="stat"><div class="t"><span class="big" data-clock="${HOME.zone}"></span><small>${HOME.name}, the nearest city to the phone</small></div></div>${rename(HOME)}<p>Home time follows the phone's time zone. To set it on the watch by hand, turn off Auto sync.</p>`,'setup'],
+world:['World time',()=>{const w=worldCity();return`<div class="stat"><div class="t"><span class="big" data-clock="${w.zone}"></span><small>${esc(w.name)}${S.world===-2?', chosen automatically':''}</small></div></div>${rename(w)}
+  <h3>Change city</h3>${rows(`<button type="button" class="row" id="${id('wauto')}" data-act="world" data-v="-2" aria-pressed="${S.world===-2}"><span class="t">Automatic<small>Vietnam when abroad, UTC when in Vietnam's time zone</small></span><span class="v">${S.world===-2?'✓':''}</span></button>`)}
+  <div style="margin-top:16px"><label for="${id('q')}">Search any city</label><input class="f full" type="search" id="${id('q')}" data-search="world" autocomplete="off"></div><div id="${id('res')}" style="margin-top:8px">${results('world','')}</div>`},'setup'],
+alarms:['Alarms',()=>S.alarms.map((a,i)=>`<h3>Alarm ${i+1}</h3>${rows(`<div class="row"><label class="t" for="${id(`alarms.${i}.t`)}">Time</label><input class="f" type="time" required id="${id(`alarms.${i}.t`)}" data-set="alarms.${i}.t" value="${a.t}"></div>`,sw(`alarms.${i}.on`,'On'),sw(`alarms.${i}.snz`,'Snooze','Every 5 minutes, up to 7 times'))}`).join(''),'setup'],
+timers:['Interval timer',()=>`<p>${TEST} The watch runs these in order, then repeats.</p>${rows(...S.timers.map((t,i)=>`<div class="row"><span class="t">Timer ${i+1}</span><label for="${id(`timers.${i}.m`)}">min</label><input class="f num" style="width:64px" type="number" min="0" max="60" id="${id(`timers.${i}.m`)}" data-set="timers.${i}.m" value="${t.m}"><label for="${id(`timers.${i}.s`)}">s</label><input class="f num" style="width:64px" type="number" min="0" max="59" id="${id(`timers.${i}.s`)}" data-set="timers.${i}.s" value="${t.s}"></div>`))}
+  <div class="acts">${S.timers.length<5?btn('addtimer','Add timer','alt'):''}${S.timers.length>1?btn('deltimer','Remove last','alt'):''}</div>
+  <h3>Repeat</h3>${rows(field('repeat','Times','number','1 to 20','min="1" max="20"'))}<p>Total ${(()=>{const s=S.timers.reduce((a,t)=>a+t.m*60+ +t.s,0)*S.repeat;return`${Math.floor(s/60)} min ${s%60} s`})()}. The number of timers the watch accepts is still unknown; five is a placeholder.</p>`,'setup'],
+sound:['Sound and vibration',()=>rows(sw('sound','Button sound'),sw('vib','Button vibration')),'setup'],
+display:['Display and light',()=>rows(sw('light','Auto light','Lights up when you turn your wrist'),sw('h24','24-hour time'),field('offAt',`Screen off ${TEST}`,'time','Turns the screen off after this time when you are not wearing the watch','required')),'setup'],
+units:['Units',()=>`<p>${TEST}</p>${rows(choose('tideUnit','Tide level',[['m','metres'],['ft','feet']]),choose('dist','Distance',[['km','km'],['mi','miles']]),choose('hUnit','Height',['cm','ft']),choose('wUnit','Weight',['kg','lb']),choose('cUnit','Calories',['kcal','kJ']))}`,'setup'],
+profile:['Profile',()=>`<p>The watch uses this to work out distance and calories.</p>${rows(field('height','Height, cm','number'),field('weight','Weight, kg','number'),field('birth','Date of birth','date'),choose('sex','Sex',['Male','Female']),choose('wrist','Worn on',['Left','Right']))}`,'setup'],
+training:['Training and goals',()=>`<h3>Goals</h3>${rows(field('goalSteps','Steps a day','number'),field('goalKm','Distance a month, km','number'),field('goalMin','Active minutes a month','number'))}
+  <h3>Runs ${TEST}</h3>${rows(sw('lapOn','Auto lap'),...(S.lapOn?[field('lap',`Lap every, ${S.dist}`,'number','','step="0.1" min="0.1"')]:[]),sw('tTimeOn','Time alert'),...(S.tTimeOn?[field('tTime','Alert every, min','number','','min="1"')]:[]),sw('tCalOn','Calorie alert'),...(S.tCalOn?[field('tCal','Alert every, kcal','number','','min="1"')]:[]),sw('pause','Auto pause'))}`,'setup'],
+pairing:['Pairing',()=>S.watch!=='none'?`${rows('<div class="row"><span class="t">CASIO GBX-100<small>Paired with this phone</small></span></div>')}${S.confirm==='unpair'?`<p>The app stops syncing until you pair again. Your settings on the watch stay.</p><div class="acts">${btn('unpair','Unpair watch','bad')}${btn('cancel','Keep it','alt')}</div>`:`<div class="acts">${btn('ask','Unpair watch','alt','unpair')}</div>`}`
+  :S.pair===1?`<p>Looking for a watch…</p>${rows(`<button type="button" class="row" id="${id('found')}" data-act="paired"><span class="t">CASIO GBX-100<small>Tap to pair</small></span><span class="go" aria-hidden="true">›</span></button>`)}<div class="acts">${btn('stop','Stop looking','alt')}</div>`
+  :`<ol class="steps"><li>Keep the watch within a metre of the phone.</li><li>On the watch, hold (A) for 2 seconds.</li><li>Choose PAIRING, then CONNECT.</li></ol><div class="acts">${btn('scan','Find watch')}</div>`,'setup'],
+tables:["Casio's tables",()=>`${rows('<div class="row"><span class="t">Tide stations<small>Copied from G-SHOCK MOVE</small></span><span class="v">Saved</span></div>','<div class="row"><span class="t">Time zones<small>Copied from G-SHOCK MOVE</small></span><span class="v">Saved</span></div>')}<p>Export them before you change phone, then import the file there. You then never need G-SHOCK MOVE again.</p><div class="acts">${btn('say','Export file','','Saved to Downloads')}${btn('say','Import file','alt','Tables imported')}</div>`,'setup'],
+log:['Phone check and log',()=>`${rows(...[['Location','Always'],['Nearby devices','Allowed'],['Battery','Unrestricted'],['Exact alarms','Allowed'],['Time zone','Automatic']].map(([a,b])=>`<div class="row"><span class="t">${a}</span><span class="v">${b}</span></div>`))}<h3>Log</h3><div class="log">10:00 check (hourly): watch is right
+09:00 check (hourly): watch corrected: station DA NANG
+08:00 check (hourly): watch not found, will retry
+07:00 check (hourly): watch is right</div><div class="acts">${btn('say','Share log','alt','Log ready to share')}</div>`,'setup']
+};
+const rename=c=>`<h3>Name on the watch ${TEST}</h3><input class="f full" type="text" maxlength="18" aria-label="Name on the watch" id="${id('name')}" data-name="${c.id}" value="${esc(watchName(c))}"><p>Up to 18 characters. Clear it to go back to ${esc(ascii(c.name))}.</p>`;
+function results(kind,q){const n=ascii(q.trim()),hit=PLACES.filter(p=>!n||ascii(p.name).includes(n)||ascii(p.country).includes(n)).slice(0,n?20:6);
+  return hit.length?rows(...hit.map(p=>`<button type="button" class="row" id="${id('r'+p.id)}" data-act="${kind==='tide'?'tideplace':'world'}" data-v="${p.id}"><span class="t">${esc(p.name)}<small>${esc(p.country)}${kind==='tide'&&!p.tide?', no tide data':''}</small></span>${kind==='world'?`<span class="v" data-clock="${p.zone}"></span>`:''}</button>`)):'<p>No match. The real list has every place with 15,000 or more people.</p>'}
+
+const ICON={home:'<circle cx="12" cy="12" r="6"/><path d="M12 9v3l2 1M9 6l1-4h4l1 4M9 18l1 4h4l1-4"/>',tide:'<path d="M2 9c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3M2 17c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3"/>',activity:'<path d="M5 20v-6M12 20V5M19 20V10"/>',setup:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'};
+const TABS=[['home','Watch'],['tide','Tide'],['activity','Activity'],['setup','Settings']];
+const LOOKS=[['lcd','Watch-like'],['mat','Standard Android']];
+
+function draw(keepScroll){
+  const act=document.activeElement?.id,scroll=[...document.querySelectorAll('.view')].map(v=>v.scrollTop);
+  const show=S.look==='both'?LOOKS:LOOKS.filter(l=>l[0]===S.look),[title,body,parent]=V[S.screen];
+  $('phones').className='phones'+(S.look==='both'?' both':'');
+  $('phones').innerHTML=show.map(([k,name])=>{K=k+'-';return`<figure><figcaption>${name}</figcaption><div class="phone ${k}">
+    <div class="top">${parent?`<button type="button" class="back" id="${id('back')}" data-go="${parent}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`:''}<h2 tabindex="-1">${title}</h2></div>
+    <div class="view">${body()}</div><div class="toast" aria-hidden="true"></div>
+    <nav class="nav" aria-label="App">${TABS.map(([s,l])=>`<button type="button" id="${id('tab'+s)}" data-go="${s}"${S.screen===s||parent===s?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[s]}</svg>${l}</button>`).join('')}</nav></div></figure>`}).join('');
+  if(keepScroll)document.querySelectorAll('.view').forEach((v,i)=>v.scrollTop=scroll[i]??0);
+  picks();tick();
+  if(act&&$(act))$(act).focus({preventScroll:true});
+}
+function picks(){
+  const p=(el,opts,cur,key)=>$(el).innerHTML=opts.map(([v,l,c])=>`<button type="button" id="${el}-${v}" class="${c||''}" data-pick="${key}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('');
+  p('look',[['both','Side by side','wide'],...LOOKS],S.look,'look');
+  p('state',[['ok','In range'],['away','Out of range'],['none','Not paired']],S.watch,'watch');
+  p('jump',Object.entries(V).map(([k,v])=>[k,k==='home'?'Watch':v[0]]),S.screen,'screen');
+}
+function tick(){const now=Date.now();
+  document.querySelectorAll('[data-clock]').forEach(e=>e.textContent=clock(Math.floor(now/6e4+offsetMin(e.dataset.clock,now)),e.parentNode.className==='clock'));
+  document.querySelectorAll('[data-sec]').forEach(e=>e.textContent=pad(new Date(now).getSeconds()));
+  document.querySelectorAll('[data-date]').forEach(e=>e.textContent=new Date(now).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:e.dataset.date}))}
+let timer;
+function say(t){$('live').textContent=t;document.querySelectorAll('.toast').forEach(e=>{e.textContent=t;e.classList.add('show')});clearTimeout(timer);timer=setTimeout(()=>document.querySelectorAll('.toast').forEach(e=>e.classList.remove('show')),2600)}
+function go(s){S.confirm='';S.pair=0;S.screen=s;history.replaceState(null,'','#'+s);draw();document.querySelector('.phone h2')?.focus({preventScroll:true})}
+// a change to something the watch holds
+function sent(){if(S.watch==='ok')return'Sent to the watch';if(S.watch==='none')return'Pair a watch first';S.pending++;return'Will be sent when the watch is back in range'}
+
+const LOCAL=['auto','every','range'];
+const ACT={
+  go:v=>go(v),seg(v,e){S[e.dataset.path]=+v;draw(1)},
+  sync(){if(S.watch==='away')return say('Watch not found. Bring it closer and try again.');S.checked=0;S.pending=0;draw(1);say('Watch is right')},
+  day(v){S.day+=+v;draw(1)},today(){S.day=0;draw(1)},
+  tideplace(v){S.tidePlace=+v;go('tide')},
+  world(v){S.world=+v;const m=sent();draw();say(m)},
+  addtimer(){S.timers.push({m:1,s:0});const m=sent();draw(1);say(m)},deltimer(){S.timers.pop();const m=sent();draw(1);say(m)},
+  ask(v){S.confirm=v;draw(1)},cancel(){S.confirm='';draw(1)},
+  unpair(){S.watch='none';S.confirm='';S.pending=0;draw();say('Watch unpaired')},
+  scan(){S.pair=1;draw()},stop(){S.pair=0;draw()},paired(){S.watch='ok';S.pair=0;S.checked=0;go('home');say('Watch paired')},
+  say:v=>say(v)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.pick){if(d.pick==='screen')return go(d.v);const back=d.pick==='watch'&&d.v==='ok'&&S.pending;S[d.pick]=d.v;if(back){S.pending=0;S.checked=0}draw(1);if(back)say('Watch is back, changes sent')}
+  else if(d.go)go(d.go);else if(d.act)ACT[d.act](d.v,b)});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.set){
+    if(!t.checkValidity()||t.type==='number'&&t.value===''){draw(1);return say(t.type==='number'&&(t.min||t.max)?`Enter a number ${t.min?'from '+t.min:''}${t.max?' to '+t.max:''}`:'Enter a valid value')}
+    const path=d.set.split('.'),last=path.pop(),o=path.reduce((a,k)=>a[k],S);
+    o[last]=t.type==='checkbox'?t.checked:t.type==='number'||d.set==='every'?+t.value:t.value;
+    const m=LOCAL.includes(d.set)?(d.set==='auto'?(S.auto?'Auto sync is on':'Auto sync is off'):'Saved'):sent();draw(1);say(m)}
+  else if('datePick'in d&&t.value){S.day=Math.round((Date.parse(t.value+'T00:00Z')-dayOf(PLACES[S.tidePlace],0).base)/864e5);draw(1)}
+  else if(d.name){const v=ascii(t.value.trim());if(v)S.names[d.name]=v;else delete S.names[d.name];const m=sent();draw(1);say(m)}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.search)return;K=t.id.split('-')[0]+'-';$(K+'res').innerHTML=results(t.dataset.search,t.value);tick()});
+addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(V[s]&&s!==S.screen)go(s)});
+
+function start(d){if(d?.S)S={...S,...d.S};const s=location.hash.slice(1);if(V[s])S.screen=s;if(S.look==='both'&&innerWidth<1120)S.look='lcd';draw()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+setInterval(tick,1000);
+}
+</script>
+</body>
+</html>

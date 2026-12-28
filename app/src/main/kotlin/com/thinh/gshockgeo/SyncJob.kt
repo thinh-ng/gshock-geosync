@@ -121,6 +121,14 @@ class SyncJob : JobService() {
             }
         }
 
+        /** Drops what is waiting. A running check finishes: cut off midway it leaves the city names blank. */
+        fun cancel(context: Context) {
+            synchronized(lock) {
+                queued = null
+                if (!running) context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+            }
+        }
+
         private fun schedule(context: Context, request: Request) {
             val delayMillis = (request.notBefore - System.currentTimeMillis()).coerceIn(0, MAX_DELAY_MILLIS)
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, SyncJob::class.java))

@@ -126,10 +126,32 @@ class SwitchingTest {
         assertEquals(listOf("world time"), held.differences(null, WatchCity.VIETNAM, true))
     }
 
+    @Test fun `a chosen world city with daylight saving settles after one write`() {
+        for ((zone, now) in listOf("America/New_York" to july, "America/New_York" to december, "Australia/Sydney" to december)) {
+            val home = home("Asia/Saigon")
+            val world = home(zone, now).copy(name = "MOM")
+            val blank = WatchClock(bytes("1d 00 01 02 02 5a 76 00 00 ff ff ff ff ff 00"), bytes("1f 00"), bytes("1f 01"), null)
+            val state = blank.dstStateFor(home, world, TimeZone.getTimeZone("Asia/Saigon"), now, TimeZone.getTimeZone(zone))
+            val held = WatchClock(state, home.nameFrame(WatchProtocol.HOME_TIME), world.nameFrame(WatchProtocol.WORLD_TIME), null)
+            assertEquals(emptyList<String>(), held.differences(home, world, true))
+            assertEquals(if (now == july || zone.startsWith("Aus")) 3 else 2, state[4].toInt())
+        }
+    }
+
+    @Test fun `our own home name replaces Casio's`() {
+        val held = watchIn("Asia/Saigon")
+        assertEquals(listOf("home time"), held.differences(home("Asia/Saigon").copy(name = "HANOI"), WatchCity.UTC, true))
+    }
+
+    @Test fun `the interval decides which quarters read the watch`() {
+        fun full(every: Int) = (0..3).count { CheckAlarm.isFullCheck(december + it * 15 * 60_000L, every) }
+        assertEquals(listOf(4, 2, 1), AppSettings.INTERVALS.map(::full))
+    }
+
     @Test fun `alarms land on quarters and only the hour is a full check`() {
         assertEquals(december + 15 * 60_000, CheckAlarm.nextAfter(december))
         assertEquals(december + 15 * 60_000, CheckAlarm.nextAfter(december + 1))
-        assertEquals(listOf(true, false, false, false), (0..3).map { CheckAlarm.isFullCheck(december + it * 15 * 60_000L) }.sortedDescending())
+        assertEquals(listOf(true, false, false, false), (0..3).map { CheckAlarm.isFullCheck(december + it * 15 * 60_000L, 60) }.sortedDescending())
     }
 
     @Test fun `checks never overlap and a full check is never lost`() {

@@ -28,7 +28,7 @@ object PhoneState {
         val autoZone = if (Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME_ZONE, 0) == 1) "automatic" else "manual"
         return listOf(
             "location permission" to locationPermission,
-            "nearby devices" to if (granted(Manifest.permission.BLUETOOTH_CONNECT)) "allowed" else "denied",
+            "nearby devices" to if (granted(Manifest.permission.BLUETOOTH_CONNECT) && granted(Manifest.permission.BLUETOOTH_SCAN)) "allowed" else "denied",
             "Wi-Fi/cell location" to state(LocationManager.NETWORK_PROVIDER),
             "GPS" to state(LocationManager.GPS_PROVIDER),
             "battery" to if (power.isIgnoringBatteryOptimizations(context.packageName)) "unrestricted" else "restricted",

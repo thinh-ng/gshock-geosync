@@ -12,23 +12,27 @@ class WatchClock(val dstState: ByteArray, val homeName: ByteArray, val worldName
 
     /** Null [home] means Casio's table could not be read; home time is then left to G-SHOCK MOVE. */
     fun differences(home: WatchCity?, world: WatchCity, locationHeld: Boolean): List<String> = listOfNotNull(
-        "home time".takeIf { !homeNamed || home != null && homeId != home.id },
+        "home time".takeIf {
+            !homeNamed || home != null && (homeId != home.id || !homeName.contentEquals(home.nameFrame(WatchProtocol.HOME_TIME)))
+        },
         "world time".takeIf { worldId != world.id || !worldName.contentEquals(world.nameFrame(WatchProtocol.WORLD_TIME)) },
         "location".takeIf { !locationHeld },
-        // Home is checked only without a rule: with one, the watch may change the state itself.
+        // Checked only without a rule: with one, the watch may change the state itself.
         "daylight saving".takeIf {
-            home != null && home.zone.dstRule == 0 && dstState[3] != DST_AUTO || dstState[4] != DST_AUTO
+            home != null && home.zone.dstRule == 0 && dstState[3] != DST_AUTO ||
+                world.zone.dstRule == 0 && dstState[4] != DST_AUTO
         },
     )
 
     /** The `1d` frame that moves the watch to these cities. */
-    fun dstStateFor(home: WatchCity?, world: WatchCity, zone: TimeZone, now: Long): ByteArray = dstState.copyOf().also {
+    fun dstStateFor(home: WatchCity?, world: WatchCity, zone: TimeZone, now: Long, worldZone: TimeZone = zone): ByteArray = dstState.copyOf().also {
+        fun state(city: WatchCity, at: TimeZone) = if (city.zone.dstRule != 0 && at.inDaylightTime(Date(now))) DST_AUTO_ON else DST_AUTO
         if (home != null) {
-            it[3] = if (home.zone.dstRule != 0 && zone.inDaylightTime(Date(now))) DST_AUTO_ON else DST_AUTO
+            it[3] = state(home, zone)
             it[5] = home.id.toByte()
             it[6] = (home.id shr 8).toByte()
         }
-        it[4] = DST_AUTO
+        it[4] = state(world, worldZone)
         it[7] = world.id.toByte()
         it[8] = (world.id shr 8).toByte()
     }

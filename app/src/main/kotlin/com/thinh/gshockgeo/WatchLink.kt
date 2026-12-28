@@ -6,7 +6,6 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
-import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
@@ -28,15 +27,19 @@ private const val BUSY_RETRY_MILLIS = 100L
 
 /**
  * One GATT session to the watch. Android multiplexes GATT clients over one link,
- * so this works while G-SHOCK MOVE keeps its own connection.
+ * so this works while G-SHOCK MOVE keeps its own connection. [WatchSession] hands these out.
  */
 @SuppressLint("MissingPermission")
-class WatchLink private constructor(private val gatt: BluetoothGatt) {
+class WatchLink private constructor(private val gatt: BluetoothGatt, val own: Boolean) {
     private val notifications = ConcurrentHashMap<UUID, Channel<ByteArray>>()
     @Volatile private var pendingWrite: CompletableDeferred<Int>? = null
     @Volatile private var pendingDescriptor: CompletableDeferred<Int>? = null
     @Volatile private var pendingServices: CompletableDeferred<Int>? = null
+    @Volatile private var pendingMtu: CompletableDeferred<Int>? = null
     @Volatile private var lost: Throwable? = null
+
+    val device: BluetoothDevice get() = gatt.device
+    val isAlive get() = lost == null
 
     private fun characteristic(uuid: UUID) =
         gatt.getService(WatchProtocol.SERVICE)?.getCharacteristic(uuid) ?: error("watch has no characteristic $uuid")
@@ -106,6 +109,13 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
         withTimeout(10_000) { done.await() }
     }
 
+    /** Without this a notification is cut at 20 bytes. */
+    private suspend fun enlargePackets() {
+        val agreed = CompletableDeferred<Int>().also { pendingMtu = it }
+        val mtu = if (gatt.requestMtu(MTU)) withTimeoutOrNull(5_000) { agreed.await() } else null
+        FileLog.i("connected, mtu ${mtu ?: "unchanged"}")
+    }
+
     private suspend fun discover() {
         val discovered = CompletableDeferred<Int>().also { pendingServices = it }
         gatt.discoverServices()
@@ -120,7 +130,7 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     private fun onLost(status: Int) {
         val cause = IllegalStateException("watch disconnected, status $status")
         lost = cause
-        listOfNotNull(pendingWrite, pendingDescriptor, pendingServices).forEach { it.completeExceptionally(cause) }
+        listOfNotNull(pendingWrite, pendingDescriptor, pendingServices, pendingMtu).forEach { it.completeExceptionally(cause) }
         notifications.values.forEach { it.close(cause) }
     }
 
@@ -130,16 +140,11 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
     }
 
     companion object {
-        /**
-         * The watch, through the link G-SHOCK MOVE holds. Null without that link: opening one from
-         * here needs a scan first, because the bonded record's address type never connects.
-         */
-        fun findWatch(context: Context): BluetoothDevice? =
-            context.getSystemService(BluetoothManager::class.java).getConnectedDevices(BluetoothProfile.GATT)
-                .firstOrNull { it.name?.startsWith("CASIO") == true }
+        // The largest a phone may ask for; the watch answers with what it can take.
+        private const val MTU = 517
 
-        /** Connects over the live link, runs [block], and always closes the session. */
-        suspend fun <T> use(context: Context, device: BluetoothDevice, block: suspend (WatchLink) -> T): T {
+        /** Connects, or shares the live link; the caller closes it. [own] is true when no other app holds a link. */
+        suspend fun open(context: Context, device: BluetoothDevice, own: Boolean): WatchLink {
             val connected = CompletableDeferred<Unit>()
             val lock = Any()
             var holder: WatchLink? = null
@@ -154,6 +159,10 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
                         // The link can drop before connectGatt has returned and holder is set.
                         synchronized(lock) { holder?.onLost(status) ?: run { earlyLoss = status } }
                     }
+                }
+
+                override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                    holder?.pendingMtu?.complete(mtu)
                 }
 
                 override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
@@ -174,21 +183,25 @@ class WatchLink private constructor(private val gatt: BluetoothGatt) {
                 }
             }
             val gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-            val link = WatchLink(gatt)
+            val link = WatchLink(gatt, own)
             synchronized(lock) {
                 holder = link
                 earlyLoss?.let(link::onLost)
             }
             try {
                 withTimeout(30_000) { connected.await() }
+                // On a shared link G-SHOCK MOVE has already agreed the size.
+                if (own) link.enlargePackets()
                 link.discover()
                 link.enableNotify(WatchProtocol.ALL_FEATURES)
-                return block(link)
+                return link
             } catch (e: TimeoutCancellationException) {
+                link.close()
                 // It is a CancellationException, which would end the caller's coroutine without an error.
                 throw IllegalStateException("the watch did not answer in time", e)
-            } finally {
+            } catch (e: Throwable) {
                 link.close()
+                throw e
             }
         }
     }

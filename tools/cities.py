@@ -1,5 +1,7 @@
 """Builds app/src/main/assets/cities.tsv from GeoNames cities15000 (CC BY 4.0, geonames.org).
 
+Columns: name, latitude, longitude, population, country code, time zone.
+
     curl -LO https://download.geonames.org/export/dump/cities15000.zip && unzip cities15000.zip
     python tools/cities.py cities15000.txt
 """
@@ -35,6 +37,6 @@ with open(sys.argv[1], encoding="utf-8") as source:
         f = line.rstrip("\n").split("\t")
         if f[7] in SKIP_FEATURES or not f[1]:
             continue
-        rows.append(f"{ascii_name(f[1])}\t{float(f[4]):.4f}\t{float(f[5]):.4f}\t{f[14]}")
+        rows.append(f"{ascii_name(f[1])}\t{float(f[4]):.4f}\t{float(f[5]):.4f}\t{f[14]}\t{f[8]}\t{f[17]}")
 out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 print(f"{len(rows)} cities -> {out}")

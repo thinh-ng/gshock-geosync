@@ -1,11 +1,11 @@
 # G-Shock GeoSync
 
-Android app that keeps a Casio G-Shock GBX-100's sunrise/sunset location, tide graph port and time zones in
-sync with the phone, in the background. Travel to another city and the watch follows, with no trip into
-the watch or app settings.
+Android app for a Casio G-Shock GBX-100 that does the job of Casio's G-SHOCK MOVE. It keeps the watch's
+sunrise/sunset location, tide graph and time zones in sync with the phone in the background, sets its alarms and other
+settings, and shows tide, sun, moon and steps on the phone.
 
-It runs next to Casio's G-SHOCK MOVE app and shares its Bluetooth connection, so the watch stays paired with
-the official app.
+It connects to the watch only when it has something to do, or shares G-SHOCK MOVE's connection when that app is
+running. The [design](docs/watch-app-design.md) covers the connection, settings, tide view, activity and pairing.
 
 ## How it decides
 
@@ -23,11 +23,11 @@ the official app.
   inland, the tide is flat.
 - **Station ids:** a station's id is derived from its contents (name, position, tide, time zone), above
   Casio's id range, so any change shows up as a new id and is uploaded again. An upload takes about 10 s.
-- **Home time:** G-SHOCK MOVE moves the watch's home time to the phone's time zone. The app checks the result and
-  corrects it when the watch is still in another zone, using the city Casio lists for the phone's zone. Where
-  Casio's table disagrees with Android (Urumqi is UTC+8 to Casio and UTC+6 to Android), the watch follows the
+- **Home time:** follows the phone's time zone, under the name of the city nearby. The app sends the zone of the city
+  Casio lists for it. Where Casio's table disagrees with Android (Urumqi is UTC+8 to Casio and UTC+6 to Android), the watch follows the
   phone's clock.
-- **World time:** Vietnam (`SAIGON`) outside UTC+7, UTC in UTC+7.
+- **World time:** a city picked in the app. Without one, Vietnam (`SAIGON`) outside UTC+7 and UTC in UTC+7.
+- **Own names:** any home or world city can be given another name of up to 18 characters.
 - **Daylight saving:** home time and the station carry Casio's daylight saving rule for the zone. Where Casio's rule
   disagrees with Android, they carry the phone's current offset, and are sent again when that changes.
 - **City names on the watch:** the watch blanks the home and world names (shown as `???????`) whenever its time
@@ -35,16 +35,17 @@ the official app.
 
 ## When it checks
 
-Exact alarms wake the app at :00, :15, :30 and :45. Checks never overlap: a quarter check is skipped while
+With Auto sync on, exact alarms wake the app at :00, :15, :30 and :45. With it off, nothing runs by itself. Checks never overlap: a quarter check is skipped while
 another one is running or due, and a full check waits for the running one to finish.
 
-- **Quarter check (:15, :30, :45):** finds the phone. It reads the watch only when the place or time zone changed
+- **Quarter check:** finds the phone. It reads the watch only when the place or time zone changed
   or the last sync failed.
-- **Full check (:00):** finds the phone, reads the watch and corrects what differs, because G-SHOCK MOVE can
+- **Full check, every 15, 30 or 60 minutes as set in the app:** finds the phone, reads the watch, corrects what
+  differs, sets the clock at least once a day and sends waiting changes. While it is installed, G-SHOCK MOVE can
   rewrite the watch at any time. On reconnect it rewrites the location and tide, as "no position" when it lacks
   background location permission.
 
-A full check also runs 30 s after the watch reconnects, 2 minutes after the time zone changes, and after a phone
+A full check also runs 30 s after G-SHOCK MOVE connects the watch, after the time zone changes, and after a phone
 restart or an app update. The delays let G-SHOCK MOVE finish its own changes first.
 
 Each check uses the phone's latest location when it is less than 10 minutes old, else asks for one: Wi-Fi and cell
@@ -55,12 +56,12 @@ fails on the watch is repeated after a minute, then at the next quarter.
 ## Requirements
 
 - Android 13 or later.
-- A Casio GBX-100 paired with the **G-SHOCK MOVE** app, which must keep the watch connected. This app syncs
-  over that connection; while the watch is not connected, changes wait for the next reconnect. The app does not
-  open a connection itself, though it could: see
+- A Casio GBX-100, paired in this app or by G-SHOCK MOVE. See
   [Connecting without G-SHOCK MOVE](docs/connecting-without-gshock-move.md).
 - The tide station and time zone tables are read from G-SHOCK MOVE's installed APK, found by file name, and
-  private copies are kept on the phone, so a later Casio update or uninstall does not remove them. This repo does
+  private copies are kept on the phone, so a later Casio update or uninstall does not remove them. Open this app once
+  before uninstalling G-SHOCK MOVE. For a new phone, export them to a file and import it there (Settings, Casio's
+  tables). This repo does
   not include Casio's data.
 - Tested on a GBX-100 only. Other models that use G-SHOCK MOVE may differ.
 
@@ -74,7 +75,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 The release build is signed with the debug key, so it installs over a debug build and keeps its
 permissions. Use `assembleDebug` only for the `DebugReceiver` test hooks.
 
-Run the tests of the switching rules, without a phone or watch, with `./gradlew testDebugUnitTest`.
+Run the tests of the switching rules, settings, tide and step decoding, without a phone or watch, with `./gradlew testDebugUnitTest`.
 
 `-PversionCode=<n> -PversionName=<name>` sets the version. Android rejects an update
 signed with a different key, so uninstall the app before switching between a build signed elsewhere and a local one.
@@ -85,19 +86,19 @@ For reliable background checks, set its battery usage to Unrestricted (Settings 
 
 Do not force-stop the app: Android then sends it nothing until it is opened again.
 
-## App screen
+## Phone check and log
 
-The screen shows the last check's verdict, what the watch was last sent, the phone's location, the phone settings
-that can stop a check (permissions, location, battery, internet, time zone) and the newest log lines. "Checks have
-stopped" means at least two checks in a row did not run.
-
-"Check now" runs a full check. "Share log" saves the whole log to Downloads and opens the share menu.
+Settings, Phone check and log shows the last check, what the watch was last sent, the phone settings that can stop a
+check (permissions, location, battery, internet, time zone) and the newest log lines. "Share log" saves the whole log
+to Downloads and opens the share menu.
 
 ## Limits
 
 - Only Casio's 60-component station table is used (Asia, Americas, Japan, Oceania). European stations use a
   different record format that is not implemented.
-- Daylight saving is untested on the watch.
+- Daylight saving, own city names, the watch settings, steps and pairing are untested on the watch.
+- The phone's tide times are its own calculation, unverified against the watch.
+- Interval timers, screen-off time, units, auto lap and target alerts cannot be set: their format is unknown.
 
 ## Protocol notes
 
@@ -132,7 +133,7 @@ changed. The log also records:
 - the watch's contents before and after each correction
 
 It is a file that survives reboots and keeps more than 30 days, on release builds too. It holds your coordinates.
-Share it from the app screen, or read it over adb:
+Share it from the app, or read it over adb:
 
 ```
 adb shell cat /sdcard/Android/data/com.thinh.gshockgeo/files/sync.log
@@ -160,6 +161,7 @@ adb shell cmd location providers set-test-provider-location fused --location 16.
 adb shell cmd location providers remove-test-provider fused
 ```
 
-City names: [GeoNames](https://www.geonames.org/), CC BY 4.0.
+City names: [GeoNames](https://www.geonames.org/), CC BY 4.0. Fonts: Oxanium and Barlow, under the
+[SIL Open Font License](docs/licenses).
 
 Not affiliated with Casio. G-SHOCK and G-SHOCK MOVE are trademarks of Casio Computer Co., Ltd.

@@ -41,6 +41,8 @@ class TidePort(
         return buf.array()
     }
 
+    fun curve() = TideCurve(z0, amplitudes, phases, hcT)
+
     /** This station's tide under another id, name and position; the watch takes sunrise/sunset from the position. */
     fun relocated(id: Int, name: String, lat: Double, lon: Double) =
         TidePort(id, name, lat, -lon, lon, z0, graphPattern, amplitudes, phases, hcT)
@@ -61,14 +63,18 @@ object TidePorts {
 
     /** Empty when Casio's table cannot be read; then the tide is flat. */
     fun all(context: Context): List<TidePort> = cache
-        ?: CasioData.table(context, "port_60_component_tide.txt", "tide_table.csv", ::parse).also { if (it.isNotEmpty()) cache = it }
+        ?: CasioData.table(context, "port_60_component_tide.txt", CasioData.TIDES_COPY, ::parse).also { if (it.isNotEmpty()) cache = it }
 
     fun byId(context: Context, id: Int): TidePort? = all(context).firstOrNull { it.id == id }
 
     fun nearest(context: Context, lat: Double, lon: Double): Pair<TidePort, Float>? =
         all(context).map { it to it.distanceMeters(lat, lon) }.minByOrNull { it.second }
 
-    private fun parse(lines: Sequence<String>): List<TidePort> =
+    fun forget() {
+        cache = null
+    }
+
+    fun parse(lines: Sequence<String>): List<TidePort> =
         lines.drop(1).mapNotNull { line ->
             val f = splitCsv(line)
             if (f.size < 133) return@mapNotNull null
