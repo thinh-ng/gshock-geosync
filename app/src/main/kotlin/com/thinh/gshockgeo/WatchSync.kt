@@ -98,7 +98,7 @@ object WatchSync {
             return finish(context, reason, "the watch did not answer or did not take the change", place, retry = true)
         }
         saveSynced(context, zones, station, clock.location)
-        val verdict = if (changes.isEmpty()) "watch is right" else "watch corrected: ${changes.joinToString()}"
+        val verdict = if (changes.isEmpty()) "watch in sync" else "watch corrected: ${changes.joinToString()}"
         finish(context, reason, verdict, place)
     }
 

@@ -188,7 +188,7 @@ function status(){
   if(S.watch==='none')return['No watch paired','Pair your GBX-100 to start',btn('go','Pair','','pairing')];
   if(S.watch==='away')return['Watch not found',S.pending?`${S.pending} change${S.pending>1?'s':''} will be sent when it is back in range`:`Last checked ${S.checked} min ago`,btn('sync','Try again','alt')];
   if(!S.auto)return['Auto sync is off','The watch runs on its own',btn('sync','Sync once','alt')];
-  return['Watch is right',S.checked?`Checked ${S.checked} min ago, every ${S.every} min`:`Checked just now, every ${S.every} min`,btn('sync','Sync now','alt')]}
+  return['Watch is in sync',S.checked?`Checked ${S.checked} min ago, every ${S.every} min`:`Checked just now, every ${S.every} min`,btn('sync','Sync now','alt')]}
 
 const V={
 home:['GBX-100',()=>{const w=worldCity(),[r,s]=sun(HOME,0),a=moon(HOME,0),st=status(),al=S.alarms.filter(x=>x.on).map(x=>x.t).sort();
@@ -238,10 +238,10 @@ pairing:['Pairing',()=>S.watch!=='none'?`${rows('<div class="row"><span class="t
   :S.pair===1?`<p>Looking for a watch…</p>${rows(`<button type="button" class="row" id="${id('found')}" data-act="paired"><span class="t">CASIO GBX-100<small>Tap to pair</small></span><span class="go" aria-hidden="true">›</span></button>`)}<div class="acts">${btn('stop','Stop looking','alt')}</div>`
   :`<ol class="steps"><li>Keep the watch within a metre of the phone.</li><li>On the watch, hold (A) for 2 seconds.</li><li>Choose PAIRING, then CONNECT.</li></ol><div class="acts">${btn('scan','Find watch')}</div>`,'setup'],
 tables:["Casio's tables",()=>`${rows('<div class="row"><span class="t">Tide stations<small>Copied from G-SHOCK MOVE</small></span><span class="v">Saved</span></div>','<div class="row"><span class="t">Time zones<small>Copied from G-SHOCK MOVE</small></span><span class="v">Saved</span></div>')}<p>Export them before you change phone, then import the file there. You then never need G-SHOCK MOVE again.</p><div class="acts">${btn('say','Export file','','Saved to Downloads')}${btn('say','Import file','alt','Tables imported')}</div>`,'setup'],
-log:['Phone check and log',()=>`${rows(...[['Location','Always'],['Nearby devices','Allowed'],['Battery','Unrestricted'],['Exact alarms','Allowed'],['Time zone','Automatic']].map(([a,b])=>`<div class="row"><span class="t">${a}</span><span class="v">${b}</span></div>`))}<h3>Log</h3><div class="log">10:00 check (hourly): watch is right
+log:['Phone check and log',()=>`${rows(...[['Location','Always'],['Nearby devices','Allowed'],['Battery','Unrestricted'],['Exact alarms','Allowed'],['Time zone','Automatic']].map(([a,b])=>`<div class="row"><span class="t">${a}</span><span class="v">${b}</span></div>`))}<h3>Log</h3><div class="log">10:00 check (hourly): watch in sync
 09:00 check (hourly): watch corrected: station DA NANG
 08:00 check (hourly): watch not found, will retry
-07:00 check (hourly): watch is right</div><div class="acts">${btn('say','Share log','alt','Log ready to share')}</div>`,'setup']
+07:00 check (hourly): watch in sync</div><div class="acts">${btn('say','Share log','alt','Log ready to share')}</div>`,'setup']
 };
 const rename=c=>`<h3>Name on the watch ${TEST}</h3><input class="f full" type="text" maxlength="18" aria-label="Name on the watch" id="${id('name')}" data-name="${c.id}" value="${esc(watchName(c))}"><p>Up to 18 characters. Clear it to go back to ${esc(ascii(c.name))}.</p>`;
 function results(kind,q){const n=ascii(q.trim()),hit=PLACES.filter(p=>!n||ascii(p.name).includes(n)||ascii(p.country).includes(n)).slice(0,n?20:6);
@@ -282,7 +282,7 @@ function sent(){if(S.watch==='ok')return'Sent to the watch';if(S.watch==='none')
 const LOCAL=['auto','every','range'];
 const ACT={
   go:v=>go(v),seg(v,e){S[e.dataset.path]=+v;draw(1)},
-  sync(){if(S.watch==='away')return say('Watch not found. Bring it closer and try again.');S.checked=0;S.pending=0;draw(1);say('Watch is right')},
+  sync(){if(S.watch==='away')return say('Watch not found. Bring it closer and try again.');S.checked=0;S.pending=0;draw(1);say('Watch is in sync')},
   day(v){S.day+=+v;draw(1)},today(){S.day=0;draw(1)},
   tideplace(v){S.tidePlace=+v;go('tide')},
   world(v){S.world=+v;const m=sent();draw();say(m)},

@@ -32,7 +32,7 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
     val waiting = remember(now, model.revision) { SettingsStore.pendingCount(context) }
     val autoSync = remember(model.revision) { AppSettings.autoSync(context) }
     val interval = remember(model.revision) { AppSettings.intervalMinutes(context) }
-    val lastRight = if (status.syncedAt == 0L) "Never checked" else "Last right ${agoText(status.syncedAt, now)}"
+    val lastSynced = if (status.syncedAt == 0L) "Never synced" else "Last synced ${agoText(status.syncedAt, now)}"
 
     val title: String
     val detail: String
@@ -49,12 +49,12 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
 
         model.reach == Reach.AWAY -> {
             title = "Watch not found"
-            detail = "Press any button on the watch. ${if (waiting == 0) lastRight else waitingText(waiting)}"
+            detail = "Press any button on the watch. ${if (waiting == 0) lastSynced else waitingText(waiting)}"
         }
 
         model.reach == Reach.CONNECTING -> {
             title = "Looking for the watch"
-            detail = lastRight
+            detail = lastSynced
         }
 
         !autoSync -> {
@@ -64,11 +64,11 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
 
         status.needsSync -> {
             title = "Not checked yet"
-            detail = status.verdict?.replaceFirstChar { it.uppercase() } ?: lastRight
+            detail = status.verdict?.replaceFirstChar { it.uppercase() } ?: lastSynced
         }
 
         else -> {
-            title = "Watch is right"
+            title = "Watch is in sync"
             detail = "Checked ${agoText(status.syncedAt, now)}, every $interval min"
         }
     }
