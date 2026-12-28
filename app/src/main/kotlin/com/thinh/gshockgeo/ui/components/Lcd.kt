@@ -40,8 +40,13 @@ fun LcdLine(start: String, end: String) {
 
 @Composable
 fun LcdFact(label: String, value: String, modifier: Modifier = Modifier) {
+    LcdFact(label, modifier) { Text(value, style = Look.lcdFact) }
+}
+
+@Composable
+fun LcdFact(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier) {
         Text(label, style = Look.lcdLabel)
-        Text(value, style = Look.lcdFact)
+        content()
     }
 }

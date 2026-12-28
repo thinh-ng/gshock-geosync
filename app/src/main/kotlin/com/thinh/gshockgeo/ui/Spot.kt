@@ -36,7 +36,10 @@ class Spot(
         return SunDay(local(rise), local(set))
     }
 
-    fun moonAge(date: LocalDate): Double = Moon.age(noon(date).toInstant())
+    fun moonPhase(date: LocalDate): Double = Moon.phase(noon(date).toInstant())
+
+    /** South of the equator the moon is seen upside down. */
+    val moonFlipped = lat < 0
 
     private fun noon(date: LocalDate) = date.atTime(12, 0).atZone(zone)
 

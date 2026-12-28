@@ -1,7 +1,10 @@
 package com.thinh.gshockgeo
 
 import android.location.Location
+import java.time.LocalDateTime
 import java.util.TimeZone
+import kotlin.time.measureTime
+import kotlin.time.toJavaDuration
 
 /** Null [home] means Casio's table could not be read; home time is then left alone. */
 class ClockTarget(val home: WatchCity?, val world: WorldTime, val location: Location?)
@@ -46,8 +49,9 @@ object ClockSync {
         link.write(world.zoneFrame(WatchProtocol.WORLD_TIME))
         if (position != null) link.write(WatchProtocol.locationFrame(position))
         link.write(homeName(home, before, zone))
-        link.write(world.nameFrame(WatchProtocol.WORLD_TIME))
-        link.write(WatchProtocol.timeFrame())
+        val roundTrip = measureTime { link.write(world.nameFrame(WatchProtocol.WORLD_TIME)) }
+        // The link carries messages on a slow beat, so the time is old by half a round trip when it arrives.
+        link.write(WatchProtocol.timeFrame(LocalDateTime.now().plus((roundTrip / 2).toJavaDuration())))
         return true
     }
 

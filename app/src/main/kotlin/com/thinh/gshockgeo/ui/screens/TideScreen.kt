@@ -1,8 +1,10 @@
 package com.thinh.gshockgeo.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.thinh.gshockgeo.City
-import com.thinh.gshockgeo.Moon
 import com.thinh.gshockgeo.ui.FULL_DATE
 import com.thinh.gshockgeo.ui.Look
 import com.thinh.gshockgeo.ui.Page
@@ -32,8 +33,10 @@ import com.thinh.gshockgeo.ui.components.Note
 import com.thinh.gshockgeo.ui.components.PickItem
 import com.thinh.gshockgeo.ui.components.SectionTitle
 import com.thinh.gshockgeo.ui.components.Text
+import com.thinh.gshockgeo.ui.components.TideGraph
 import com.thinh.gshockgeo.ui.components.pickDate
 import com.thinh.gshockgeo.ui.minutesIn
+import java.time.Instant
 import java.time.LocalDate
 
 /** Null [place] is where the watch is. */
@@ -61,10 +64,10 @@ fun TideScreen(model: WatchModel, place: City?, open: (Page) -> Unit) {
     val date = today.plusDays(daysAhead)
     DayPicker(date, daysAhead) { daysAhead = it.toEpochDay() - today.toEpochDay() }
     Lcd(Modifier.padding(top = 12.dp)) {
-        SpotDay(spot, date, now, hours24, graphHeight = 170.dp)
+        DayGraph(spot, date, now, hours24)
+        SunAndMoon(spot, date, hours24)
     }
     HighAndLow(spot, date, hours24)
-    Note(Moon.phase(spot.moonAge(date)))
     if (daysAhead != 0L) Button("Back to today") { daysAhead = 0 }
 }
 
@@ -73,6 +76,16 @@ private fun placeText(located: Boolean, chosen: Boolean, watchPlace: String?): S
     !chosen -> "Where the watch is now"
     watchPlace == null -> "Shown on the phone only"
     else -> "Shown on the phone only, the watch stays on $watchPlace"
+}
+
+@Composable
+private fun DayGraph(spot: Spot, date: LocalDate, now: Instant, hours24: Boolean) {
+    val day by rememberLoaded(spot, date) { TideDay.of(spot.curve, date, spot.zone) }
+    val graphSize = Modifier.fillMaxWidth().height(170.dp)
+    // The box keeps the space while the graph is being calculated.
+    Box(graphSize) {
+        day?.let { TideGraph(it, now, hours24, graphSize) }
+    }
 }
 
 @Composable
@@ -116,7 +129,6 @@ private fun HighAndLow(spot: Spot, date: LocalDate, hours24: Boolean) {
         }
     }
     Note(
-        "From station ${spot.port.name}. This is the phone's own calculation and has not been checked " +
-            "against the watch. Do not rely on it for safety.",
+        "From station ${spot.port.name}. This is the phone's own calculation. Do not rely on it for safety.",
     )
 }

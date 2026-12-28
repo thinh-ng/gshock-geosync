@@ -31,6 +31,7 @@ object Look {
     val ink = Color(0xFF161B18)
     val inkSoft = Color(0xFF2F3833)
     val inkNow = Color(0xFF0A5F86)
+    val moonlight = Color(0xFFF4F6E9)
 
     val corner = RoundedCornerShape(4.dp)
 

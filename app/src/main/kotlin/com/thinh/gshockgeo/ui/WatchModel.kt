@@ -49,7 +49,10 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            WatchSync.checks.drop(1).collect { revision++ }
+            WatchSync.checks.drop(1).collect {
+                revision++
+                if (reach == Reach.AWAY && !WatchSync.status(app).needsSync) connect()
+            }
         }
     }
 
@@ -193,7 +196,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
             reach = Reach.BLUETOOTH_OFF
             return null
         }
-        if (WatchSession.pairedWatch(app) == null) {
+        if (!WatchSession.isPaired(app)) {
             reach = Reach.NOT_PAIRED
             return null
         }

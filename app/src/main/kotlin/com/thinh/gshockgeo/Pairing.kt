@@ -52,10 +52,10 @@ object Pairing {
 
     /** False when Android does not allow it; the user then unpairs in the phone's Bluetooth settings. */
     fun unpair(context: Context): Boolean {
-        val watch = WatchSession.pairedWatch(context) ?: return true
-        val removed = removeBond(watch)
+        val removed = WatchSession.pairedWatches(context).map(::removeBond).all { it }
         if (removed) {
             FileLog.i("watch unpaired")
+            Lookout.stop(context)
             SettingsStore.clear(context)
         }
         return removed

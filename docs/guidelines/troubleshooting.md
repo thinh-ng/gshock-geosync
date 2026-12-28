@@ -16,7 +16,8 @@ Settings, Phone check and log shows the last check, the phone settings that can 
 
 ## The watch is not corrected
 
-- **The watch was not found.** The log says how long the scan ran. Bring the watch near the phone and use "Sync now".
+- **The watch was not found.** Bring it near the phone and press any of its buttons, or wait: it shows itself every
+  five minutes, and the app then connects by itself. In airplane mode it does not show itself.
 - **G-SHOCK MOVE rewrote it.** The log shows what the watch held before each correction.
 
 ## The log

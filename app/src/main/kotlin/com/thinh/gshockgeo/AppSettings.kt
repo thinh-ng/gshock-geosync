@@ -17,7 +17,12 @@ object AppSettings {
     fun setAutoSync(context: Context, on: Boolean) {
         context.prefs().edit().putBoolean("auto_sync", on).apply()
         FileLog.i("auto sync ${if (on) "on" else "off"}")
-        if (on) SyncJob.request(context, full = true, reason = "auto sync on") else SyncJob.cancel(context)
+        if (on) {
+            SyncJob.request(context, full = true, reason = "auto sync on")
+        } else {
+            SyncJob.cancel(context)
+            Lookout.stop(context)
+        }
         CheckAlarm.scheduleNext(context)
     }
 

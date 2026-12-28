@@ -18,6 +18,7 @@ class TidePort(
     private val amplitudes: List<Double>,
     private val phases: List<Double>,
     private val hcT: Int,
+    private val phaseHours: Int,
 ) {
     fun distanceMeters(lat: Double, lon: Double): Float {
         val result = FloatArray(1)
@@ -41,18 +42,18 @@ class TidePort(
         return buf.array()
     }
 
-    fun curve() = TideCurve(z0, amplitudes, phases, hcT)
+    fun curve() = TideCurve(z0, amplitudes, phases, phaseHours)
 
     /** This station's tide under another id, name and position; the watch takes sunrise/sunset from the position. */
     fun relocated(id: Int, name: String, lat: Double, lon: Double) =
-        TidePort(id, name, lat, -lon, lon, z0, graphPattern, amplitudes, phases, hcT)
+        TidePort(id, name, lat, -lon, lon, z0, graphPattern, amplitudes, phases, hcT, phaseHours)
 
     companion object {
         private const val LIST_NO: Byte = 2
 
         /** A point with no tide, for inland locations. */
         fun flat(id: Int, name: String, lat: Double, lon: Double) =
-            TidePort(id, name, lat, -lon, lon, 0.0, 0, emptyList(), emptyList(), 0)
+            TidePort(id, name, lat, -lon, lon, 0.0, 0, emptyList(), emptyList(), 0, 0)
     }
 }
 
@@ -60,6 +61,9 @@ class TidePort(
 object TidePorts {
     // Stations are sparse: some beach towns' nearest station is 80 km up the coast.
     private const val REACH_METERS = 100_000f
+
+    // The table's HcT column: stations marked 7 have phases in UTC, the others (Japan, US) on the station's clock.
+    private const val UTC_PHASES = 7
 
     @Volatile
     private var cache: List<TidePort>? = null
@@ -99,6 +103,7 @@ object TidePorts {
                 amplitudes = (9 until 69).map { f[it].toDouble() },
                 phases = (69 until 129).map { f[it].toDouble() },
                 hcT = f[129].toInt(),
+                phaseHours = if (f[129].toInt() == UTC_PHASES) 0 else f[6].toDouble().toInt(),
             )
         }.getOrNull()
     }.toList()

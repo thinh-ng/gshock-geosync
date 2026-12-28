@@ -13,6 +13,7 @@ import android.content.Context
 import android.os.SystemClock
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -87,21 +88,44 @@ object WatchSession {
 
     fun isBluetoothOn(context: Context): Boolean = manager(context).adapter?.isEnabled == true
 
-    /** Null also while Bluetooth is off or the app may not use it. */
-    fun pairedWatch(context: Context): BluetoothDevice? = try {
-        manager(context).adapter?.bondedDevices?.firstOrNull { it.isCasio() }
+    fun isPaired(context: Context): Boolean = pairedWatches(context).isNotEmpty()
+
+    /**
+     * Every pairing the phone holds: a watch that is paired again gets a new address, and its old pairing stays.
+     * Empty also while Bluetooth is off or the app may not use it.
+     */
+    fun pairedWatches(context: Context): List<BluetoothDevice> = try {
+        manager(context).adapter?.bondedDevices.orEmpty().filter { it.isCasio() }
     } catch (_: SecurityException) {
-        null
+        emptyList()
     }
 
     private suspend fun connect(context: Context): WatchLink {
         if (!isBluetoothOn(context)) throw WatchNotFound("Bluetooth is off")
         if (isOwnConnection()) awaitClosed(context)
         connectedWatch(context)?.let { return WatchLink.open(context, it, own = false) }
-        val paired = pairedWatch(context) ?: throw WatchNotFound("no watch is paired")
+        val paired = pairedWatches(context).ifEmpty { throw WatchNotFound("no watch is paired") }
         // Connecting to the paired record itself times out: it has the wrong address type.
-        val filter = ScanFilter.Builder().setDeviceAddress(paired.address).build()
-        return connectOwn(context, filter)
+        val filters = paired.map { ScanFilter.Builder().setDeviceAddress(it.address).build() }
+        try {
+            return connectOwn(context, filters).also { Lookout.stop(context) }
+        } catch (e: Exception) {
+            if (e !is CancellationException && AppSettings.autoSync(context)) Lookout.start(context, filters)
+            throw e
+        }
+    }
+
+    /** Connects to a watch that [Lookout] saw, and keeps the connection for the check that follows. */
+    suspend fun catchSeen(context: Context, seen: BluetoothDevice): Boolean {
+        // Whoever has the watch now connects by itself.
+        if (!mutex.tryLock()) return false
+        try {
+            if (held?.isAlive != true && connectedWatch(context) == null) held = openOwn(context, seen)
+            Lookout.stop(context)
+            return true
+        } finally {
+            mutex.unlock()
+        }
     }
 
     private fun connectedWatch(context: Context): BluetoothDevice? =
@@ -116,7 +140,7 @@ object WatchSession {
 
     /** For pairing: a watch that shows CONNECT, whether or not it was paired before. */
     suspend fun <T> withNewWatch(context: Context, block: suspend (WatchLink) -> T): T = mutex.withLock {
-        val link = connectOwn(context, ScanFilter.Builder().setDeviceName(WATCH_NAME).build())
+        val link = connectOwn(context, listOf(ScanFilter.Builder().setDeviceName(WATCH_NAME).build()))
         try {
             failOnTimeout { block(link) }
         } finally {
@@ -124,8 +148,12 @@ object WatchSession {
         }
     }
 
-    private suspend fun connectOwn(context: Context, filter: ScanFilter): WatchLink {
-        val found = scan(context, filter) ?: throw WatchNotFound("watch not found")
+    private suspend fun connectOwn(context: Context, filters: List<ScanFilter>): WatchLink {
+        val found = scan(context, filters) ?: throw WatchNotFound("watch not found")
+        return openOwn(context, found)
+    }
+
+    private suspend fun openOwn(context: Context, found: BluetoothDevice): WatchLink {
         // Only from here on: a connection made during the scan is G-SHOCK MOVE's.
         ownUntil = Long.MAX_VALUE
         try {
@@ -145,18 +173,18 @@ object WatchSession {
         ownUntil = SystemClock.elapsedRealtime() + OWN_EVENT_MILLIS
     }
 
-    private suspend fun scan(context: Context, filter: ScanFilter): BluetoothDevice? {
+    private suspend fun scan(context: Context, filters: List<ScanFilter>): BluetoothDevice? {
         val adapter = manager(context).adapter?.takeIf { it.isEnabled }
         val scanner = adapter?.bluetoothLeScanner ?: throw WatchNotFound("Bluetooth is off")
         val started = SystemClock.elapsedRealtime()
-        val device = withTimeoutOrNull(SCAN_MILLIS) { scanner.awaitFirst(filter) }
+        val device = withTimeoutOrNull(SCAN_MILLIS) { scanner.awaitFirst(filters) }
         val seconds = (SystemClock.elapsedRealtime() - started) / 1000
         FileLog.i(if (device == null) "scan found no watch in $seconds s" else "scan found the watch after $seconds s")
         return device
     }
 
     /** The filter also lets the scan run while the screen is off. */
-    private suspend fun BluetoothLeScanner.awaitFirst(filter: ScanFilter): BluetoothDevice =
+    private suspend fun BluetoothLeScanner.awaitFirst(filters: List<ScanFilter>): BluetoothDevice =
         suspendCancellableCoroutine { continuation ->
             val callback = object : ScanCallback() {
                 override fun onScanResult(type: Int, result: ScanResult) {
@@ -172,7 +200,7 @@ object WatchSession {
             // Stopping fails when Bluetooth was turned off meanwhile; the scan is over then too.
             continuation.invokeOnCancellation { runCatching { stopScan(callback) } }
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            startScan(listOf(filter), settings, callback)
+            startScan(filters, settings, callback)
         }
 
     private fun manager(context: Context) = context.getSystemService(BluetoothManager::class.java)

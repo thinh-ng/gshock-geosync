@@ -58,7 +58,7 @@ private fun WatchFace(overview: Overview, now: Instant, hours24: Boolean) {
         LcdLine(overview.home.watchName, SHORT_DAY.format(home))
         LargeClock(home, hours24)
         LcdLine(overview.world.watchName, worldTime)
-        overview.spot?.let { SpotDay(it, home.toLocalDate(), now, hours24, graphHeight = 120.dp) }
+        overview.spot?.let { SunAndMoon(it, home.toLocalDate(), hours24) }
     }
 }
 

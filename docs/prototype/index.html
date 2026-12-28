@@ -154,7 +154,9 @@ function sun(p,day){const{base,off}=dayOf(p,day),d=new Date(base),n=(base-Date.U
   const dec=-23.44*Math.cos(2*Math.PI/365*(n+10))*R,B=2*Math.PI*(n-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
   const ha=Math.acos((Math.sin(-.833*R)-Math.sin(p.lat*R)*Math.sin(dec))/(Math.cos(p.lat*R)*Math.cos(dec)))/R,noon=720-4*p.lon-eot+off;return[noon-4*ha,noon+4*ha]}
 function moon(p,day){const{base,off}=dayOf(p,day);return(((base-off*6e4+432e5-Date.UTC(2000,0,6,18,14))/864e5)%29.530588+29.530588)%29.530588}
-const phase=a=>a<1.5||a>28?'New moon':a<6?'Waxing crescent':a<9?'First quarter':a<13.3?'Waxing gibbous':a<16.3?'Full moon':a<20.5?'Waning gibbous':a<23.7?'Last quarter':'Waning crescent';
+// lit part of the moon, waxing on the right; a is days since new moon
+function moonPic(a){const p=a/29.530588,side=p<.5?1:-1,r=12,pt=(t,w)=>`${(14+side*w*Math.sin(t)*r).toFixed(1)} ${(14-Math.cos(t)*r).toFixed(1)}`,ts=[...Array(49).keys()].map(i=>Math.PI*i/48),n=Math.cos(2*Math.PI*p);
+  return`<svg viewBox="0 0 28 28" style="width:28px" role="img" aria-label="Moon, ${Math.round((1-n)*50)}% lit"><circle cx="14" cy="14" r="14" fill="var(--faceink)"/><path fill="#f4f6e9" d="M${[...ts.map(t=>pt(t,1)),...ts.reverse().map(t=>pt(t,n))].join('L')}Z"/></svg>`}
 function tideAt(p,ms){if(!p.tide)return 0;const t=ms/36e5,a=.45+(p.id%4)*.18;return 1.1+a*Math.cos(2*Math.PI*(t-p.lon/15)/12.42)+a*.45*Math.cos(2*Math.PI*(t-p.id)/23.93)}
 function tides(p,day){const{base,off}=dayOf(p,day),at=m=>tideAt(p,base+(m-off)*6e4),pts=[],ex=[];
   for(let m=0;m<=1440;m+=20)pts.push(at(m));
@@ -193,8 +195,7 @@ home:['GBX-100',()=>{const w=worldCity(),[r,s]=sun(HOME,0),a=moon(HOME,0),st=sta
   return`<div class="face"><div class="line"><span>${esc(watchName(HOME))}</span><span data-date="${HOME.zone}"></span></div>
   <div class="clock"><span data-clock="${HOME.zone}"></span><small data-sec></small></div>
   <div class="line"><span>${esc(watchName(w))}</span><span data-clock="${w.zone}"></span></div>
-  ${graph(HOME,0,120)}
-  <div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon age<b>${a.toFixed(1)}</b></div></div></div>
+  <div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon${moonPic(a)}</div></div></div>
   <div class="stat"><div class="t"><b>${st[0]}</b><small>${st[1]}</small></div>${st[2]}</div>
   <h3>On the watch</h3>${rows(link('alarms','Alarms','',al.length?al.map(hm).join(', '):'All off'),link('world','World time','',esc(watchName(w))),link('timers','Interval timer','',`${S.timers.length} timers, ${S.repeat} times`))}`}],
 tide:['Tide',()=>{const p=PLACES[S.tidePlace],{ex}=tides(p,S.day),[r,s]=sun(p,S.day),a=moon(p,S.day),d=new Date(dayOf(p,S.day).base);
@@ -202,9 +203,9 @@ tide:['Tide',()=>{const p=PLACES[S.tidePlace],{ex}=tides(p,S.day),[r,s]=sun(p,S.
   return`${rows(link('place',esc(p.name),p.id===HOME.id?'Where the watch is now':'Shown on the phone only, the watch stays on '+HOME.name))}
   <div class="acts" style="align-items:center;justify-content:space-between">${btn('day','Earlier','alt','-1')}<b>${label}</b>${btn('day','Later','alt','1')}</div>
   <div class="acts"><label for="${id('date')}" style="flex:1;align-self:center">Go to date</label><input class="f" type="date" id="${id('date')}" data-date-pick value="${d.toISOString().slice(0,10)}"></div>
-  <div class="face" style="margin-top:16px">${graph(p,S.day,170)}<div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon age<b>${a.toFixed(1)}</b></div></div></div>
+  <div class="face" style="margin-top:16px">${graph(p,S.day,170)}<div class="facts"><div>Sunrise<b>${clock(r)}</b></div><div>Sunset<b>${clock(s)}</b></div><div>Moon${moonPic(a)}</div></div></div>
   <h3>High and low</h3>${p.tide?rows(...ex.map(e=>`<div class="row"><span class="t">${e[2]} tide</span><span class="v">${level(e[1])}</span><b class="big" style="font-size:22px">${clock(e[0])}</b></div>`)):'<p>No usable tide station within 100 km, so the tide is flat here.</p>'}
-  <p>${phase(a)}. ${S.day?btn('today','Back to today','alt'):''}</p>`}],
+  <p>${S.day?btn('today','Back to today','alt'):''}</p>`}],
 place:['Choose a place',()=>`<label for="${id('q')}">City or tide station</label><input class="f full" type="search" id="${id('q')}" data-search="tide" autocomplete="off"><p>This changes the phone's tide view only.</p><div id="${id('res')}">${results('tide','')}</div>`,'tide'],
 activity:['Activity',()=>{const t=steps[29],list=steps.slice(-S.range),max=Math.max(...list,S.goalSteps),km=x=>S.dist==='km'?x.toFixed(1)+' km':(x*.6214).toFixed(1)+' mi',avg=Math.round(list.reduce((a,b)=>a+b)/list.length);
   return`<div class="stat"><div class="t"><span class="big">${t.toLocaleString('en')}</span><small>steps today, goal ${(+S.goalSteps).toLocaleString('en')}</small></div></div>
@@ -247,7 +248,7 @@ function results(kind,q){const n=ascii(q.trim()),hit=PLACES.filter(p=>!n||ascii(
   return hit.length?rows(...hit.map(p=>`<button type="button" class="row" id="${id('r'+p.id)}" data-act="${kind==='tide'?'tideplace':'world'}" data-v="${p.id}"><span class="t">${esc(p.name)}<small>${esc(p.country)}${kind==='tide'&&!p.tide?', no tide data':''}</small></span>${kind==='world'?`<span class="v" data-clock="${p.zone}"></span>`:''}</button>`)):'<p>No match. The real list has every place with 15,000 or more people.</p>'}
 
 const ICON={home:'<circle cx="12" cy="12" r="6"/><path d="M12 9v3l2 1M9 6l1-4h4l1 4M9 18l1 4h4l1-4"/>',tide:'<path d="M2 9c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3M2 17c3 0 3-3 5-3s3 3 5 3 3-3 5-3 2 3 5 3"/>',activity:'<path d="M5 20v-6M12 20V5M19 20V10"/>',setup:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'};
-const TABS=[['home','Watch'],['tide','Tide'],['activity','Activity'],['setup','Settings']];
+const TABS=[['home','Watch'],['activity','Activity'],['tide','Tide'],['setup','Settings']];
 const LOOKS=[['lcd','Watch-like'],['mat','Standard Android']];
 
 function draw(keepScroll){

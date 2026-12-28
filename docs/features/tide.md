@@ -15,8 +15,7 @@ which the app cannot read, so the tide there is flat.
 
 The Tide page shows any day, for where the watch is or for a searched place. It never changes the watch.
 
-> [!WARNING]
-> The tide times on this page are unverified against the watch. Casio does not document which clock and order its
-> station records use, and the app assumes both.
+The phone calculates this tide itself, from the same station record the watch uses. For US stations the times agree
+with NOAA's published tide times to within minutes. Do not rely on them for safety.
 
 The page shows times without heights, because the unit in Casio's records is unknown.
