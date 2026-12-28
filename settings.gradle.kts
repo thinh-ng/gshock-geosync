@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "gshock-geosync"
+rootProject.name = "mycasio"
 include(":app")
