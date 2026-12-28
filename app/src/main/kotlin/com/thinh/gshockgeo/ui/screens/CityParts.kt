@@ -33,5 +33,5 @@ fun WatchNameField(model: WatchModel, city: NamedCity) {
     val label = "Name on the watch"
     SectionTitle(label)
     TextField(city.watchName, label, Modifier.fillMaxWidth()) { model.setWatchName(city.key, it) }
-    Note("Up to ${CityName.MAX_LENGTH} characters, without accents. Clear it to go back to ${city.plainName}.")
+    Note("Up to ${CityName.MAX_LENGTH} characters, without accents. Leave it empty to use ${city.plainName}.")
 }

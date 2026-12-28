@@ -23,8 +23,8 @@ enum class Page(val title: String, val parent: Page? = null) {
     PROFILE("Profile", SETTINGS),
     GOALS("Goals", SETTINGS),
     PAIRING("Pairing", SETTINGS),
-    TABLES("Casio's tables", SETTINGS),
-    LOG("Phone check and log", SETTINGS),
+    TABLES("Tide and time zone data", SETTINGS),
+    LOG("Status and log", SETTINGS),
 }
 
 /** The page on screen and where Back goes. */

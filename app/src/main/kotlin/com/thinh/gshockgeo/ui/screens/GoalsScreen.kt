@@ -8,9 +8,9 @@ import com.thinh.gshockgeo.ui.components.ItemList
 @Composable
 fun GoalsScreen(model: WatchModel) {
     ItemList {
-        SettingNumber(model, "Steps a day", WatchSettings.dailySteps, 1_000..50_000)
+        SettingNumber(model, "Daily steps", WatchSettings.dailySteps, 1_000..50_000)
         // The watch counts in 100 m.
-        SettingNumber(model, "Distance a month, km", WatchSettings.monthlyDistance, 1..999, unit = 10)
-        SettingNumber(model, "Active minutes a month", WatchSettings.monthlyMinutes, 1..10_000)
+        SettingNumber(model, "Monthly distance (km)", WatchSettings.monthlyDistance, 1..999, unit = 10)
+        SettingNumber(model, "Monthly active minutes", WatchSettings.monthlyMinutes, 1..10_000)
     }
 }

@@ -34,7 +34,9 @@ fun TablesScreen(model: WatchModel) {
         ValueItem("Tide stations", savedText(hasTides))
         ValueItem("Time zones", savedText(hasZones))
     }
-    Note("They come from an installed G-SHOCK MOVE. Export them before you change phone, then import the file there.")
+    Note(
+        "Copied from G-SHOCK MOVE. Before you change phones, export it to a file and import that file on the new phone.",
+    )
     ButtonRow {
         if (hasTides && hasZones) {
             Button("Export file", ButtonTone.MAIN) { export.launch("mycasio-tables.zip") }

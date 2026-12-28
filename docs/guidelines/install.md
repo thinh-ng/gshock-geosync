@@ -25,7 +25,7 @@ local release build.
 1. Open the app. Android starts background checks only after that.
 2. Allow location **all the time** and nearby devices.
 3. Set the app's battery usage to **Unrestricted** (Settings > Apps > MyCasio).
-4. Open Settings, Phone check and log. Every permission shows as allowed.
+4. Open Settings, Status and log. Every permission shows as allowed.
 
 ## Tests
 

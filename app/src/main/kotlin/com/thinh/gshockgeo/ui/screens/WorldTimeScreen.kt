@@ -27,7 +27,7 @@ fun WorldTimeScreen(model: WatchModel) {
     ItemList {
         ButtonItem(
             title = "Automatic",
-            detail = "Vietnam when abroad, UTC when in Vietnam's time zone",
+            detail = "UTC in Vietnam's time zone, Vietnam time elsewhere",
             onClick = { model.setWorldCity(null) },
         ) {
             if (overview.worldIsAutomatic) Text("✓", style = Look.strong.copy(color = Look.accent))
@@ -36,7 +36,7 @@ fun WorldTimeScreen(model: WatchModel) {
     Spacer(Modifier.height(16.dp))
     if (overview.zonesMissing) {
         Note(
-            "Other cities need Casio's time zones, which are not on this phone. Import them in Settings, Casio's tables.",
+            "The time zone data is missing, so no other city can be used. Import it in Settings, Tide and time zone data.",
         )
     } else {
         CitySearch("Search any city", model::setWorldCity)

@@ -78,7 +78,7 @@ object WatchSync {
         val clock = ClockTarget(homeCity(context), AppSettings.world(context), SyncTarget.location(context))
         val zones = "${zoneKey()}, ${clock.home}, ${clock.world.city}"
         if (!full && !needsSync(context, zones)) {
-            return finish(context, reason, "nothing changed, watch not read", place)
+            return finish(context, reason, "nothing changed, no sync needed", place)
         }
 
         requireSync(context)
@@ -95,7 +95,7 @@ object WatchSync {
             return finish(context, reason, "error: $e", place, retry = true)
         }
         if (changes == null) {
-            return finish(context, reason, "the watch did not answer or did not take the change", place, retry = true)
+            return finish(context, reason, "the watch did not answer or refused the change", place, retry = true)
         }
         saveSynced(context, zones, station, clock.location)
         val verdict = if (changes.isEmpty()) "watch in sync" else "watch corrected: ${changes.joinToString()}"

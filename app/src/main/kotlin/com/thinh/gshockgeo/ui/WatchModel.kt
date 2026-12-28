@@ -101,8 +101,8 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
         sent -> "Sent to the watch"
         reach == Reach.BLUETOOTH_OFF -> "Saved. Turn on Bluetooth to send it"
         reach == Reach.NOT_PAIRED -> "Saved. Pair a watch to send it"
-        reach == Reach.AWAY -> "Will be sent when the watch is back in range"
-        else -> "The watch did not take the change. It will be tried again"
+        reach == Reach.AWAY -> "Saved. It will be sent when the watch is back in range"
+        else -> "The watch did not accept the change. The app will try again"
     }
 
     fun readSteps() {
@@ -111,7 +111,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
 
     fun syncNow() {
         SyncJob.request(app, full = true, reason = WatchSync.BY_HAND)
-        say("Checking the watch")
+        say("Syncing with the watch")
     }
 
     fun setAutoSync(on: Boolean) {
@@ -141,7 +141,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
             SyncJob.request(app, full = true, reason = "name or city changed")
             say("Sending to the watch")
         } else {
-            say("Saved. Use Sync once to send it")
+            say("Saved. Press Sync once on the Watch page to send it")
         }
     }
 
@@ -178,11 +178,11 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
         return removed
     }
 
-    fun exportTables(to: Uri) = moveTables("Tables exported") {
+    fun exportTables(to: Uri) = moveTables("Data exported") {
         app.contentResolver.openOutputStream(to)!!.use { CasioData.export(app, it) }
     }
 
-    fun importTables(from: Uri) = moveTables("Tables imported") {
+    fun importTables(from: Uri) = moveTables("Data imported") {
         app.contentResolver.openInputStream(from)!!.use { CasioData.import(app, it) }
     }
 

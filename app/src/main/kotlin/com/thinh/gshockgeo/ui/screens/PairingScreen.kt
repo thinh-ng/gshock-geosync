@@ -44,7 +44,7 @@ private fun LookingForWatch(model: WatchModel) {
 
 @Composable
 private fun BluetoothOff(model: WatchModel) {
-    Note("Bluetooth is off. Turn it on to reach the watch.")
+    Note("Bluetooth is off. Turn it on to connect to the watch.")
     ButtonRow {
         Button("Try again") { model.connect() }
     }
@@ -78,10 +78,10 @@ private fun PairedWatch(model: WatchModel, openBluetooth: () -> Unit) {
         Item("CASIO GBX-100", detail = "Paired with this phone")
     }
     if (asking) {
-        Note("The app stops syncing until you pair again, and so does G-SHOCK MOVE. The settings on the watch stay.")
+        Note("MyCasio and G-SHOCK MOVE cannot sync until you pair again. The watch keeps its settings.")
         ButtonRow {
             Button("Unpair watch", ButtonTone.DANGER) { unpair() }
-            Button("Keep it") { asking = false }
+            Button("Cancel") { asking = false }
         }
     } else {
         ButtonRow {

@@ -47,7 +47,7 @@ fun CitySearch(label: String, onPick: (City) -> Unit) {
         SearchField(query, label) { query = it }
         val cities = found
         when {
-            cities == null -> Note("Every place with 15,000 or more people.")
+            cities == null -> Note("Covers every place with 15,000 or more people.")
             cities.isEmpty() -> Note("No match. Try a larger place nearby.")
             else -> CityList(cities, onPick)
         }

@@ -39,10 +39,10 @@ fun LogScreen(shareLog: () -> Unit) {
 
     ItemList {
         ValueItem("Last check", status.verdict?.let { "$it, ${agoText(status.verdictAt, now)}" } ?: "None yet")
-        ValueItem("Next look at the phone", nextCheckText(context, now))
-        ValueItem("Watch station", status.station ?: "None sent yet")
-        ValueItem("Watch location", status.location ?: "None sent yet")
-        ValueItem("Phone location", status.here ?: "Never found")
+        ValueItem("Next check", nextCheckText(context, now))
+        ValueItem("Tide station on the watch", status.station ?: "None yet")
+        ValueItem("Location on the watch", status.location ?: "None yet")
+        ValueItem("Phone location", status.here ?: "Not found yet")
         for ((name, value) in PhoneState.describe(context)) {
             ValueItem(name.replaceFirstChar { it.uppercase() }, value)
         }

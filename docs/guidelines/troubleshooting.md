@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Settings, Phone check and log shows the last check, the phone settings that can stop one, and the newest log lines.
+Settings, Status and log shows the last check, the phone settings that can stop one, and the newest log lines.
 
 ## Checks do not run
 

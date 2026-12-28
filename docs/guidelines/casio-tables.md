@@ -8,6 +8,6 @@ installed G-SHOCK MOVE and keeps its own copy.
 
 ## Move to a new phone
 
-1. On the old phone, open Settings, Casio's tables, and export them to a file.
+1. On the old phone, open Settings, Tide and time zone data, and export them to a file.
 2. Copy the file to the new phone.
 3. On the new phone, import it on the same page. Both tables show as saved.

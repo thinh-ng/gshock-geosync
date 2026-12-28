@@ -39,7 +39,7 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
     when {
         model.reach == Reach.BLUETOOTH_OFF -> {
             title = "Bluetooth is off"
-            detail = if (waiting == 0) "Turn it on to reach the watch" else waitingText(waiting)
+            detail = if (waiting == 0) "Turn it on to connect to the watch" else waitingText(waiting)
         }
 
         model.reach == Reach.NOT_PAIRED -> {
@@ -59,17 +59,17 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
 
         !autoSync -> {
             title = "Auto sync is off"
-            detail = "The watch runs on its own"
+            detail = "The watch is not updated by itself"
         }
 
         status.needsSync -> {
-            title = "Not checked yet"
-            detail = status.verdict?.replaceFirstChar { it.uppercase() } ?: lastSynced
+            title = "Not in sync yet"
+            detail = lastSynced
         }
 
         else -> {
             title = "Watch is in sync"
-            detail = "Checked ${agoText(status.syncedAt, now)}, every $interval min"
+            detail = "$lastSynced. Syncs every $interval min"
         }
     }
 
@@ -88,8 +88,7 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
     }
 }
 
-private fun waitingText(count: Int): String =
-    if (count == 1) "1 change waiting for the watch" else "$count changes waiting for the watch"
+private fun waitingText(count: Int): String = if (count == 1) "1 change not sent yet" else "$count changes not sent yet"
 
 @Composable
 private fun StatusButton(model: WatchModel, autoSync: Boolean, open: (Page) -> Unit) {

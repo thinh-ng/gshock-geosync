@@ -53,17 +53,17 @@ private fun AutoSync(model: WatchModel) {
     val on = remember(model.revision) { AppSettings.autoSync(context) }
     val interval = remember(model.revision) { AppSettings.intervalMinutes(context) }
     ItemList {
-        SwitchItem("Auto sync", on, "Keeps time, world time, sun location and tide right", model::setAutoSync)
+        SwitchItem("Auto sync", on, "Keeps the watch's time, cities, sunrise and tide up to date", model::setAutoSync)
         if (on) {
-            PickItem("Check every", "$interval min", "Connects, corrects, disconnects") {
-                pickOne(context, "Check every", INTERVALS, interval, model::setInterval)
+            PickItem("Sync every", "$interval min", "The watch is connected only during a sync") {
+                pickOne(context, "Sync every", INTERVALS, interval, model::setInterval)
             }
         }
     }
     if (!on) {
         Note(
-            "No background checks and no Bluetooth connection. " +
-                "Changing a setting below still connects once to send it.",
+            "The watch is not updated by itself. " +
+                "Settings you change in the app are still sent.",
         )
     }
 }

@@ -40,7 +40,7 @@ fun ActivityScreen(model: WatchModel) {
     TodaySteps(days.last(), goal)
     Segments(SPANS, chosen = span) { span = it }
     StepHistory(days.takeLast(span), goal)
-    Note("Read from the watch once a day and when you open this page. It stays on the phone.")
+    Note("Updated once a day and when you open this page. The data stays on this phone.")
 }
 
 @Composable
@@ -58,7 +58,7 @@ private fun TodaySteps(today: StepDay, goal: Int?) {
                 val percent = (today.steps * 100.0 / goal).roundToInt()
                 Figure("Goal", "$percent%", Modifier.weight(1f))
             }
-            Figure("Energy", "${today.calories} kcal", Modifier.weight(1f))
+            Figure("Calories", "${today.calories} kcal", Modifier.weight(1f))
         }
     }
 }

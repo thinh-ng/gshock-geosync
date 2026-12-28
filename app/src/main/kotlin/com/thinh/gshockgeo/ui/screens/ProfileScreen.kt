@@ -16,10 +16,10 @@ private val FALLBACK_BIRTH_DATE: LocalDate = LocalDate.of(1990, 1, 1)
 
 @Composable
 fun ProfileScreen(model: WatchModel) {
-    Note("The watch uses this to work out distance and calories.")
+    Note("The watch uses this to calculate distance and calories.")
     ItemList {
-        SettingNumber(model, "Height, cm", WatchSettings.heightCm, 100..227)
-        SettingNumber(model, "Weight, kg", WatchSettings.weightKg, 20..199)
+        SettingNumber(model, "Height (cm)", WatchSettings.heightCm, 100..227)
+        SettingNumber(model, "Weight (kg)", WatchSettings.weightKg, 20..199)
         BirthDateItem(model)
         SettingChoice(model, "Sex", WatchSettings.female, zero = "Male", one = "Female")
         SettingChoice(model, "Worn on", WatchSettings.rightWrist, zero = "Left", one = "Right")

@@ -10,8 +10,8 @@ import com.thinh.gshockgeo.ui.components.Note
 @Composable
 fun PlaceScreen(onPick: (City?) -> Unit) {
     ItemList {
-        LinkItem("Where the watch is") { onPick(null) }
+        LinkItem("Current location") { onPick(null) }
     }
-    Note("This changes the phone's tide view only.")
+    Note("This only changes the tide shown in the app.")
     CitySearch("City", onPick)
 }

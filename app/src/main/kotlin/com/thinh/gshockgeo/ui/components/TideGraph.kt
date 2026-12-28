@@ -31,7 +31,7 @@ fun TideGraph(day: TideDay, now: Instant, hours24: Boolean, modifier: Modifier =
 }
 
 private fun describe(day: TideDay, hours24: Boolean): String {
-    if (day.heights.isEmpty()) return "Flat tide"
+    if (day.heights.isEmpty()) return "No tide"
     return day.extremes.joinToString(prefix = "Tide: ") { extreme ->
         val kind = if (extreme.high) "high" else "low"
         "$kind ${clockText(day.minutes(extreme.at), hours24)}"

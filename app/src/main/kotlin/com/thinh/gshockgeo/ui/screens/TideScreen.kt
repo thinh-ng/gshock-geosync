@@ -72,10 +72,10 @@ fun TideScreen(model: WatchModel, place: City?, open: (Page) -> Unit) {
 }
 
 private fun placeText(located: Boolean, chosen: Boolean, watchPlace: String?): String = when {
-    !located -> "The phone has not been located yet"
-    !chosen -> "Where the watch is now"
-    watchPlace == null -> "Shown on the phone only"
-    else -> "Shown on the phone only, the watch stays on $watchPlace"
+    !located -> "The phone's location is not known yet"
+    !chosen -> "Current location"
+    watchPlace == null -> "Shown only in the app"
+    else -> "Shown only in the app. The watch stays on $watchPlace"
 }
 
 @Composable
@@ -104,21 +104,21 @@ private fun DayPicker(date: LocalDate, daysAhead: Long, onPick: (LocalDate) -> U
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button("Earlier") { onPick(date.minusDays(1)) }
+        Button("Previous") { onPick(date.minusDays(1)) }
         Text(name, style = Look.strong)
-        Button("Later") { onPick(date.plusDays(1)) }
+        Button("Next") { onPick(date.plusDays(1)) }
     }
-    PickItem("Go to date", FULL_DATE.format(date)) { pickDate(context, date, onPick) }
+    PickItem("Date", FULL_DATE.format(date)) { pickDate(context, date, onPick) }
 }
 
 @Composable
 private fun HighAndLow(spot: Spot, date: LocalDate, hours24: Boolean) {
     SectionTitle("High and low")
     if (spot.tablesMissing) {
-        return Note("Casio's tide stations are not on this phone. Import them in Settings, Casio's tables.")
+        return Note("The tide data is missing. Import it in Settings, Tide and time zone data.")
     }
     if (spot.port == null) {
-        return Note("No usable tide station within 100 km, so the tide is flat here.")
+        return Note("No tide data within 100 km, so the graph is flat.")
     }
     val loaded by rememberLoaded(spot, date) { TideDay.of(spot.curve, date, spot.zone) }
     val day = loaded
@@ -129,6 +129,6 @@ private fun HighAndLow(spot: Spot, date: LocalDate, hours24: Boolean) {
         }
     }
     Note(
-        "From station ${spot.port.name}. This is the phone's own calculation. Do not rely on it for safety.",
+        "From station ${spot.port.name}. Calculated by the app. Do not rely on it for safety.",
     )
 }
