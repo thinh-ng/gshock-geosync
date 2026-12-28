@@ -69,6 +69,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun connect() {
+        WatchSync.lookAgain(app)
         viewModelScope.launch {
             talk { link ->
                 SettingsStore.sendPending(app, link)

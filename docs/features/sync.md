@@ -23,7 +23,7 @@ when those times would visibly move.
 
 A check that cannot find the phone keeps the last city and still corrects the time zones. A check that cannot reach
 the watch leaves it as it is, and the next regular check tries again. It looks sooner when the place or time
-zone changes.
+zone changes, or when the app is opened.
 
 ## G-SHOCK MOVE
 

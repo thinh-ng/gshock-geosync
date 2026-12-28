@@ -60,6 +60,9 @@ object WatchSync {
     fun requireSync(context: Context) =
         context.prefs().edit().putBoolean("needs_sync", true).remove("missed_zone").apply()
 
+    /** Lets the next quarter check look for a watch that was out of range: the user has the app open. */
+    fun lookAgain(context: Context) = context.prefs().edit().remove("missed_zone").apply()
+
     /**
      * A quarter check opens the watch only when the place or time zone changed or the last sync failed, but does not
      * look again for a watch that was out of range. A full check always opens it, which finds what G-SHOCK MOVE
