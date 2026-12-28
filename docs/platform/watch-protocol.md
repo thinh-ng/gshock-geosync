@@ -26,6 +26,9 @@ The watch ties these frames together:
 
 They are therefore always written together, in the official app's order: `1D`, `1E`, `24`, `1F`, `09`.
 
+A message takes half a round trip to arrive, which is a noticeable part of a second while G-SHOCK MOVE shares the link.
+The app measures one round trip and sends the time that much ahead.
+
 `24` is written big-endian and read back little-endian. A little-endian write is dropped without an error.
 
 ## Tide station
@@ -40,11 +43,39 @@ changed record always has a new id.
 The record's tide phases are on the station's own clock for Japanese and US stations and in UTC for all others. The
 last byte tells them apart: `7` is UTC.
 
-## Settings, steps and pairing
+## Settings and pairing
 
-Unverified on a watch. The formats come from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), an
+```
+Record  Holds
+──────  ─────────────────────────────────────────────────────────────
+13      button sound and vibration, auto light, 12/24-hour time
+15      alarm 1
+16      alarms 2 to 4
+3B      how often and how long the watch advertises
+43      goals
+45      profile and wrist
+```
+
+The formats, except `3B`, come from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), an
 open-source app that supports the GBX-100. It is licensed under the AGPL, so it is a reference and none of its code is
 copied.
 
 A setting is a few bits or bytes inside a larger record. The other bytes are partly unknown and have to go back as
 the watch sent them.
+
+Pairing is unverified on a watch.
+
+`3B` holds pairs of an interval (16 bits, in units of 0.625 ms) and a duration in seconds, one pair for each occasion:
+after a button press, right after the phone is lost, and repeated later. The repeated ones add how many minutes lie
+between them. The app only relies on these times and leaves the record alone.
+
+## Step history
+
+The history comes through the Convoy characteristic inside a data request, like a tide station but from the watch. Its
+bytes are inverted. It starts with the watch's current time and today's totals, followed by one block for each hour. All
+its times are in UTC, whatever home time is.
+
+The watch keeps a read open until the app ends it, and refuses the next one until then. The app therefore ends every
+read, also a failed one, and aborts an open one when a read is refused.
+
+A read that ends normally tells the watch to delete the history. An aborted read leaves it there.
