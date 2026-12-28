@@ -53,8 +53,14 @@ object Pairing {
     /** False when Android does not allow it; the user then unpairs in the phone's Bluetooth settings. */
     fun unpair(context: Context): Boolean {
         val watches = WatchSession.pairedWatches(context)
-        if (watches.isEmpty()) return WatchSession.isBluetoothOn(context)
-        val removed = watches.map(::removeBond).all { it }
+        // The list is also empty while Bluetooth is off.
+        val removed = if (watches.isEmpty()) {
+            WatchSession.isBluetoothOn(context)
+        } else {
+            watches.map(::removeBond).all {
+                it
+            }
+        }
         if (removed) {
             FileLog.i("watch unpaired")
             Lookout.stop(context)

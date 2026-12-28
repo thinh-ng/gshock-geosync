@@ -34,8 +34,9 @@ class SyncJob : JobService() {
             } catch (e: Exception) {
                 WatchSync.onFailure(this@SyncJob, request.reason, e)
             } finally {
-                // A connection made for this check stays open when the check ended without using it.
-                withContext(NonCancellable) { WatchSession.closeIdle() }
+                // A check can end without using the connection made for it. A queued one still needs it.
+                val last = synchronized(lock) { queued == null }
+                if (last) withContext(NonCancellable) { WatchSession.closeIdle() }
             }
             // WatchSync asks for its own retry; the next quarter's check covers the rest.
             jobFinished(params, false)
