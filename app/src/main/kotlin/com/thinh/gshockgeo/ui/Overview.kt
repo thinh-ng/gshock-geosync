@@ -30,7 +30,7 @@ class Overview(
             return Overview(
                 spot = Spot.ofWatch(context),
                 home = home(context),
-                world = world.chosen?.let { named(context, it) } ?: automatic(world),
+                world = world.chosen?.let { named(context, it, world.zone.toZoneId()) } ?: automatic(world),
                 worldIsAutomatic = world.chosen == null,
                 zonesMissing = CasioZones.find(context) == null,
             )
@@ -41,7 +41,7 @@ class Overview(
             val here = SyncTarget.location(context)
             if (here != null) {
                 val city = Cities.near(Cities.all(context), here.latitude, here.longitude, zone)
-                if (city != null) return named(context, city)
+                if (city != null) return named(context, city, zone)
                 return unlisted(CityName.lookup(context, here.latitude, here.longitude), zone)
             }
             val name = CasioZones.find(context)?.name ?: CityName.ofZone(TimeZone.getDefault())
@@ -60,12 +60,12 @@ class Overview(
             )
         }
 
-        private fun named(context: Context, city: City) = NamedCity(
+        private fun named(context: Context, city: City, zone: ZoneId) = NamedCity(
             key = city.key,
             city = city.name,
             plainName = CityName.toWatchText(city.name),
             watchName = AppSettings.watchName(context, city),
-            zone = ZoneId.of(city.zone),
+            zone = zone,
         )
 
         private fun unlisted(name: String, zone: ZoneId) =

@@ -13,6 +13,7 @@ import android.content.Context
 import android.os.SystemClock
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,6 +31,7 @@ object WatchSession {
 
     // Android reports a connection a moment after it was made.
     private const val OWN_EVENT_MILLIS = 10_000L
+    private const val CLOSING_MILLIS = 3_000L
 
     private val mutex = Mutex()
     private var held: WatchLink? = null
@@ -83,7 +85,9 @@ object WatchSession {
      */
     fun isOwnConnection(): Boolean = SystemClock.elapsedRealtime() < ownUntil
 
-    /** Null also while the app may not use Bluetooth. */
+    fun isBluetoothOn(context: Context): Boolean = manager(context).adapter?.isEnabled == true
+
+    /** Null also while Bluetooth is off or the app may not use it. */
     fun pairedWatch(context: Context): BluetoothDevice? = try {
         manager(context).adapter?.bondedDevices?.firstOrNull { it.isCasio() }
     } catch (_: SecurityException) {
@@ -91,12 +95,23 @@ object WatchSession {
     }
 
     private suspend fun connect(context: Context): WatchLink {
-        val shared = manager(context).getConnectedDevices(BluetoothProfile.GATT).firstOrNull { it.isCasio() }
-        if (shared != null) return WatchLink.open(context, shared, own = false)
+        if (!isBluetoothOn(context)) throw WatchNotFound("Bluetooth is off")
+        if (isOwnConnection()) awaitClosed(context)
+        connectedWatch(context)?.let { return WatchLink.open(context, it, own = false) }
         val paired = pairedWatch(context) ?: throw WatchNotFound("no watch is paired")
         // Connecting to the paired record itself times out: it has the wrong address type.
         val filter = ScanFilter.Builder().setDeviceAddress(paired.address).build()
         return connectOwn(context, filter)
+    }
+
+    private fun connectedWatch(context: Context): BluetoothDevice? =
+        manager(context).getConnectedDevices(BluetoothProfile.GATT).firstOrNull { it.isCasio() }
+
+    /** Our own connection stays listed for a moment after it was closed, and would pass for G-SHOCK MOVE's. */
+    private suspend fun awaitClosed(context: Context) {
+        withTimeoutOrNull(CLOSING_MILLIS) {
+            while (connectedWatch(context) != null) delay(100)
+        }
     }
 
     /** For pairing: a watch that shows CONNECT, whether or not it was paired before. */
@@ -110,9 +125,10 @@ object WatchSession {
     }
 
     private suspend fun connectOwn(context: Context, filter: ScanFilter): WatchLink {
+        val found = scan(context, filter) ?: throw WatchNotFound("watch not found")
+        // Only from here on: a connection made during the scan is G-SHOCK MOVE's.
         ownUntil = Long.MAX_VALUE
         try {
-            val found = scan(context, filter) ?: throw WatchNotFound("watch not found")
             return WatchLink.open(context, found, own = true)
         } catch (e: Throwable) {
             endOwnConnection()

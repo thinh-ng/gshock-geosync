@@ -3,8 +3,8 @@ package com.thinh.gshockgeo
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -34,6 +34,18 @@ class PlacesTest {
         fun city(zone: String) = Cities.near(cities, -27.35, -55.88, ZoneId.of(zone), july)?.country
         assertEquals("AR", city("America/Argentina/Buenos_Aires"))
         assertEquals("PY", city("America/Asuncion"))
+    }
+
+    @Test fun `a city in Xinjiang keeps its name on both clocks`() {
+        for (zone in listOf("Asia/Shanghai", "Asia/Urumqi")) {
+            assertEquals("Urumqi", near(43.80, 87.60, zone))
+            assertEquals("Kashgar", near(39.47, 75.99, zone))
+        }
+    }
+
+    @Test fun `no city has a zone that Android 13 may lack`() {
+        val tooNew = setOf("Europe/Kyiv", "America/Ciudad_Juarez", "America/Coyhaique")
+        assertEquals(emptyList<City>(), cities.filter { it.zone in tooNew })
     }
 
     @Test fun `search ignores accents and case and puts large cities first`() {
@@ -93,41 +105,58 @@ class StepLogTest {
         return (word(body.size) + body).map { it.inv().toByte() }.toByteArray()
     }
 
-    private val local = LocalDateTime.of(2026, 12, 28, 10, 21)
+    private val hanoi = ZoneId.of("Asia/Ho_Chi_Minh")
+    private val now = ZonedDateTime.of(2026, 12, 28, 10, 21, 0, 0, hanoi)
+
+    private fun hour(ofDay: Int, steps: Int, calories: Int) =
+        StepHour(now.toLocalDate().atTime(ofDay, 0).atZone(hanoi).toInstant(), steps, calories)
 
     @Test fun `hours run back from the time in the header`() {
         val report = StepLog.parse(
             payload(listOf(500, 0xFFFE, 700), listOf(20, 255, 30), 1_500, 10),
-            local,
-            local.minusHours(7),
+            now,
         )!!
         assertEquals(1_500, report.stepsToday)
         assertEquals(300, report.caloriesToday)
         assertEquals(
             listOf(
-                StepHour(LocalDateTime.of(2026, 12, 28, 9, 0), 500, 20),
-                StepHour(LocalDateTime.of(2026, 12, 28, 8, 0), 0, 0),
-                StepHour(LocalDateTime.of(2026, 12, 28, 7, 0), 700, 30),
+                hour(9, 500, 20),
+                hour(8, 0, 0),
+                hour(7, 700, 30),
             ),
             report.hours,
         )
     }
 
     @Test fun `a header in UTC is moved to local time`() =
-        assertEquals(10, StepLog.parse(payload(listOf(1), listOf(1), 1, 3), local, local.minusHours(7))!!.at.hour)
+        assertEquals(10, StepLog.parse(payload(listOf(1), listOf(1), 1, 3), now)!!.at.hour)
 
     @Test fun `no steps today is not a huge number`() =
-        assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 10), local, local)!!.stepsToday)
+        assertEquals(0, StepLog.parse(payload(emptyList(), emptyList(), -2, 10), now)!!.stepsToday)
 
     @Test fun `short or impossible data is refused`() {
-        assertNull(StepLog.parse(ByteArray(5), local, local))
-        assertNull(StepLog.parse(ByteArray(40), local, local))
+        assertNull(StepLog.parse(ByteArray(5), now))
+        assertNull(StepLog.parse(ByteArray(40), now))
+    }
+
+    @Test fun `data cut off on the way is refused`() {
+        val whole = payload(listOf(500, 700), listOf(20, 30), 1_500, 10)
+        assertNull(StepLog.parse(whole.copyOf(20), now))
+        assertNull(StepLog.parse(whole.copyOf(whole.size - 1), now))
+    }
+
+    @Test fun `the same hour read in another time zone is still the same hour`() {
+        val tokyo = now.withZoneSameInstant(ZoneId.of("Asia/Tokyo"))
+        val before = StepLog.parse(payload(listOf(500), listOf(20), 500, 10), now)!!
+        val after = StepLog.parse(payload(listOf(500), listOf(20), 500, 12), tokyo)!!
+        assertEquals(before.hours, after.hours)
     }
 
     @Test fun `the watch's own total wins for its day`() {
         val today = LocalDate.of(2026, 12, 28)
-        val hours = listOf(StepHour(today.atTime(8, 0), 700, 30), StepHour(today.minusDays(1).atTime(8, 0), 900, 40))
-        assertEquals(listOf(0, 900, 1_500), StepLog.days(hours, today, 3, StepDay(today, 1_500, 60)).map { it.steps })
-        assertEquals(listOf(900, 700), StepLog.days(hours, today, 2, StepDay(today, 600, 20)).map { it.steps })
+        val hours =
+            listOf(hour(8, 700, 30), hour(8, 900, 40).let { it.copy(start = it.start.minus(1, ChronoUnit.DAYS)) })
+        assertEquals(listOf(0, 900, 1_500), StepLog.days(hours, now, 3, StepDay(today, 1_500, 60)).map { it.steps })
+        assertEquals(listOf(900, 700), StepLog.days(hours, now, 2, StepDay(today, 600, 20)).map { it.steps })
     }
 }

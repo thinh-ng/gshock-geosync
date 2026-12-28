@@ -6,7 +6,8 @@ Every city comes from a bundled offline list made from [GeoNames](https://www.ge
 ## Home time
 
 Home time follows the phone's time zone and is named after the city nearby. Only cities that keep the phone's time
-count, so near a border the name always fits the time shown. With no city nearby, the name is the coordinates.
+count, so near a border the name always fits the time shown. In Xinjiang both Chinese clocks count, because
+people there use either. With no city nearby, the name is the coordinates.
 
 ## World time
 

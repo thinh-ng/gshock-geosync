@@ -28,6 +28,7 @@ private val STEPS = listOf(
 fun PairingScreen(model: WatchModel, openBluetooth: () -> Unit) {
     when {
         model.pairing -> LookingForWatch(model)
+        model.reach == Reach.BLUETOOTH_OFF -> BluetoothOff(model)
         model.reach == Reach.NOT_PAIRED -> PairingSteps(model)
         else -> PairedWatch(model, openBluetooth)
     }
@@ -38,6 +39,14 @@ private fun LookingForWatch(model: WatchModel) {
     Note("Looking for a watch that shows CONNECT…")
     ButtonRow {
         Button("Stop looking") { model.stopPairing() }
+    }
+}
+
+@Composable
+private fun BluetoothOff(model: WatchModel) {
+    Note("Bluetooth is off. Turn it on to reach the watch.")
+    ButtonRow {
+        Button("Try again") { model.connect() }
     }
 }
 

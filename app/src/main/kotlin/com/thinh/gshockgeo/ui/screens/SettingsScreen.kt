@@ -23,7 +23,11 @@ private val WATCH_PAGES = listOf(Page.ALARMS, Page.SOUND, Page.DISPLAY, Page.PRO
 fun SettingsScreen(model: WatchModel, open: (Page) -> Unit) {
     val overview by rememberOverview(model)
     val worldDetail = if (overview?.worldIsAutomatic == true) "Automatic" else ""
-    val pairedWatch = if (model.reach == Reach.NOT_PAIRED) "Not paired" else "GBX-100"
+    val pairedWatch = when (model.reach) {
+        Reach.BLUETOOTH_OFF -> "Bluetooth is off"
+        Reach.NOT_PAIRED -> "Not paired"
+        else -> "GBX-100"
+    }
 
     AutoSync(model)
     SectionTitle("Time and place")

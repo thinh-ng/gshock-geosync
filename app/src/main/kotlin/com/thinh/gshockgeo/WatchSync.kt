@@ -6,12 +6,17 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** One check: finds the phone, compares the watch with what it should hold, and corrects what differs. */
 object WatchSync {
     /** The check the user asks for; it runs with auto sync off too. */
     const val BY_HAND = "button"
     private const val RETRY = "retry"
+    private const val RETRY_BY_HAND = "retry by hand"
 
     private const val PREFS = "sync"
     private const val MAX_LOCATION_AGE_MILLIS = 10 * 60_000L
@@ -22,6 +27,11 @@ object WatchSync {
     private const val MAX_GAP_MINUTES = 20
     private const val RETRY_DELAY_MILLIS = 60_000L
     private const val DAY_MILLIS = 24 * 60 * 60_000L
+
+    private val finished = MutableStateFlow(0)
+
+    /** Changes each time a check ends. */
+    val checks: StateFlow<Int> = finished.asStateFlow()
 
     class Status(
         val verdict: String?,
@@ -47,14 +57,16 @@ object WatchSync {
     }
 
     /** Makes the next check read the watch, whichever check that is. */
-    fun requireSync(context: Context) = context.prefs().edit().putBoolean("needs_sync", true).apply()
+    fun requireSync(context: Context) =
+        context.prefs().edit().putBoolean("needs_sync", true).remove("missed_zone").apply()
 
     /**
-     * A quarter check opens the watch only when the place or time zone changed or the last sync failed. A full
-     * check always opens it, which finds what G-SHOCK MOVE changed in between.
+     * A quarter check opens the watch only when the place or time zone changed or the last sync failed, but does not
+     * look again for a watch that was out of range. A full check always opens it, which finds what G-SHOCK MOVE
+     * changed in between.
      */
     suspend fun check(context: Context, full: Boolean, reason: String) {
-        if (reason != BY_HAND && !AppSettings.autoSync(context)) return
+        if (reason != BY_HAND && reason != RETRY_BY_HAND && !AppSettings.autoSync(context)) return
         val now = System.currentTimeMillis()
         logGap(context, now)
         if (full) FileLog.i("phone: ${PhoneState.summary(context)}")
@@ -74,9 +86,8 @@ object WatchSync {
         } catch (e: CancellationException) {
             throw e
         } catch (e: WatchNotFound) {
-            // Trying again does not help when there is no watch to find.
-            val paired = WatchSession.pairedWatch(context) != null
-            return finish(context, reason, e.message!!, place, retry = paired)
+            context.prefs().edit().putString("missed_zone", zones).apply()
+            return finish(context, reason, e.message!!, place)
         } catch (e: Exception) {
             return finish(context, reason, "error: $e", place, retry = true)
         }
@@ -113,6 +124,7 @@ object WatchSync {
 
     private fun needsSync(context: Context, zones: String): Boolean {
         val prefs = context.prefs()
+        if (zones == prefs.getString("missed_zone", null)) return false
         return prefs.getBoolean("needs_sync", true) || zones != prefs.getString("synced_zone", null)
     }
 
@@ -186,8 +198,10 @@ object WatchSync {
             .putString("verdict", verdict)
             .putLong("verdict_at", System.currentTimeMillis())
             .apply()
-        if (retry && reason != RETRY) {
-            SyncJob.request(context, full = true, reason = RETRY, delayMillis = RETRY_DELAY_MILLIS)
+        finished.update { it + 1 }
+        if (retry && reason != RETRY && reason != RETRY_BY_HAND) {
+            val next = if (reason == BY_HAND) RETRY_BY_HAND else RETRY
+            SyncJob.request(context, full = true, reason = next, delayMillis = RETRY_DELAY_MILLIS)
         }
     }
 

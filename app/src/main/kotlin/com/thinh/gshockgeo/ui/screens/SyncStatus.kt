@@ -37,6 +37,11 @@ fun SyncStatus(model: WatchModel, now: Instant, open: (Page) -> Unit) {
     val title: String
     val detail: String
     when {
+        model.reach == Reach.BLUETOOTH_OFF -> {
+            title = "Bluetooth is off"
+            detail = if (waiting == 0) "Turn it on to reach the watch" else waitingText(waiting)
+        }
+
         model.reach == Reach.NOT_PAIRED -> {
             title = "No watch paired"
             detail = "Pair your GBX-100 to start"
@@ -90,7 +95,7 @@ private fun waitingText(count: Int): String =
 private fun StatusButton(model: WatchModel, autoSync: Boolean, open: (Page) -> Unit) {
     when (model.reach) {
         Reach.NOT_PAIRED -> Button("Pair", ButtonTone.MAIN) { open(Page.PAIRING) }
-        Reach.AWAY -> Button("Try again") { model.connect() }
+        Reach.BLUETOOTH_OFF, Reach.AWAY -> Button("Try again") { model.connect() }
         Reach.CONNECTING -> Unit
         Reach.CONNECTED -> Button(if (autoSync) "Sync now" else "Sync once") { model.syncNow() }
     }

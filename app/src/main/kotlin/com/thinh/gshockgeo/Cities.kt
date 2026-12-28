@@ -41,6 +41,9 @@ object Cities {
     // read "HANOI" (8M at 10 km), while a town far from any big city keeps its own name.
     private const val DISTANCE_OFFSET_KM = 5.0
 
+    // People in Xinjiang use either one, whichever GeoNames lists for their city.
+    private val CHINESE_CLOCKS = setOf("Asia/Shanghai", "Asia/Urumqi")
+
     @Volatile private var cache: List<City>? = null
 
     /** Reading the list takes a moment; call it off the main thread. */
@@ -71,7 +74,8 @@ object Cities {
     fun near(cities: List<City>, lat: Double, lon: Double, zone: ZoneId, now: Instant = Instant.now()): City? {
         val offset = zone.rules.getOffset(now)
 
-        fun keepsTime(city: City) = ZoneId.of(city.zone).rules.getOffset(now) == offset
+        fun keepsTime(city: City) = (zone.id in CHINESE_CLOCKS && city.zone in CHINESE_CLOCKS) ||
+            ZoneId.of(city.zone).rules.getOffset(now) == offset
 
         fun prominence(city: City) = city.population / (city.distanceKm(lat, lon) + DISTANCE_OFFSET_KM).pow(2)
         return cities.filter { it.distanceKm(lat, lon) <= RADIUS_KM && keepsTime(it) }.maxByOrNull(::prominence)

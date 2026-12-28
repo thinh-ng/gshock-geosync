@@ -21,6 +21,14 @@ PLAIN = str.maketrans({
 })
 
 
+# Zones that Android 13's own data may lack, as an older zone with the same rules today.
+OLDER_ZONES = {
+    "Europe/Kyiv": "Europe/Kiev",
+    "America/Ciudad_Juarez": "America/Denver",
+    "America/Coyhaique": "America/Punta_Arenas",
+}
+
+
 def ascii_name(name):
     """GeoNames' own ASCII column is unusable: Ürümqi is "UEruemqi" and Nam Định is "Nam GJinh" there."""
     split = unicodedata.normalize("NFD", name.translate(PLAIN))
@@ -37,6 +45,7 @@ with open(sys.argv[1], encoding="utf-8") as source:
         f = line.rstrip("\n").split("\t")
         if f[7] in SKIP_FEATURES or not f[1]:
             continue
-        rows.append(f"{ascii_name(f[1])}\t{float(f[4]):.4f}\t{float(f[5]):.4f}\t{f[14]}\t{f[8]}\t{f[17]}")
+        zone = OLDER_ZONES.get(f[17], f[17])
+        rows.append(f"{ascii_name(f[1])}\t{float(f[4]):.4f}\t{float(f[5]):.4f}\t{f[14]}\t{f[8]}\t{zone}")
 out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 print(f"{len(rows)} cities -> {out}")

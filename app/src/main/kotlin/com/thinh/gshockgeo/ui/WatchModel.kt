@@ -28,10 +28,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Reach { NOT_PAIRED, CONNECTING, CONNECTED, AWAY }
+enum class Reach { BLUETOOTH_OFF, NOT_PAIRED, CONNECTING, CONNECTED, AWAY }
 
 class WatchModel(private val app: Application) : AndroidViewModel(app) {
     var reach by mutableStateOf(Reach.CONNECTING)
@@ -45,6 +46,12 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0)
         private set
     private var pairingWork: Job? = null
+
+    init {
+        viewModelScope.launch {
+            WatchSync.checks.drop(1).collect { revision++ }
+        }
+    }
 
     fun say(text: String) {
         message = Message(text)
@@ -82,6 +89,7 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun changeResult(sent: Boolean): String = when {
         sent -> "Sent to the watch"
+        reach == Reach.BLUETOOTH_OFF -> "Saved. Turn on Bluetooth to send it"
         reach == Reach.NOT_PAIRED -> "Saved. Pair a watch to send it"
         reach == Reach.AWAY -> "Will be sent when the watch is back in range"
         else -> "The watch did not take the change. It will be tried again"
@@ -180,6 +188,10 @@ class WatchModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun <T> talk(block: suspend (WatchLink) -> T): T? {
+        if (!WatchSession.isBluetoothOn(app)) {
+            reach = Reach.BLUETOOTH_OFF
+            return null
+        }
         if (WatchSession.pairedWatch(app) == null) {
             reach = Reach.NOT_PAIRED
             return null
