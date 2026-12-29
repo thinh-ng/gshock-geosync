@@ -43,6 +43,16 @@ class PlacesTest {
         }
     }
 
+    @Test fun `every city is on the clock used there`() {
+        fun zone(name: String, country: String) = cities.single { it.name == name && it.country == country }.zone
+        assertEquals("Asia/Shanghai", zone("Urumqi", "CN"))
+        assertEquals("Asia/Shanghai", zone("Kashgar", "CN"))
+        assertEquals("Asia/Ulaanbaatar", zone("Uliastay", "MN"))
+        assertEquals("America/Matamoros", zone("Ciudad Rio Bravo", "MX"))
+        assertEquals("America/Indiana/Vincennes", zone("Vincennes", "US"))
+        assertEquals(emptyList<City>(), cities.filter { it.zone == "Asia/Urumqi" })
+    }
+
     @Test fun `no city has a zone that Android 13 may lack`() {
         val tooNew = setOf("Europe/Kyiv", "America/Ciudad_Juarez", "America/Coyhaique")
         assertEquals(emptyList<City>(), cities.filter { it.zone in tooNew })

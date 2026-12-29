@@ -41,7 +41,7 @@ object Cities {
     // read "HANOI" (8M at 10 km), while a town far from any big city keeps its own name.
     private const val DISTANCE_OFFSET_KM = 5.0
 
-    // People in Xinjiang use either one, whichever GeoNames lists for their city.
+    // A phone in Xinjiang can be on either one. The list has only the official one, Beijing time (Asia/Shanghai).
     private val CHINESE_CLOCKS = setOf("Asia/Shanghai", "Asia/Urumqi")
 
     @Volatile private var cache: List<City>? = null

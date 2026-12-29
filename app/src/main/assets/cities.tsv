@@ -1681,7 +1681,7 @@ Nova Olinda do Norte	-3.8917	-59.0954	38026	BR	America/Manaus
 Nova Olinda	-7.0917	-39.6806	15399	BR	America/Fortaleza
 Nova Cruz	-6.4781	-35.4339	34269	BR	America/Fortaleza
 Nisia Floresta	-6.0911	-35.2086	31942	BR	America/Fortaleza
-Nhamunda	-2.1861	-56.7131	21443	BR	America/Santarem
+Nhamunda	-2.1861	-56.7131	21443	BR	America/Manaus
 Nazare da Mata	-7.7417	-35.2278	32187	BR	America/Recife
 Natal	-5.7950	-35.2094	896708	BR	America/Fortaleza
 Murici	-9.3067	-35.9433	25933	BR	America/Maceio
@@ -4751,10 +4751,10 @@ Ngaoundal	6.5000	13.2667	40328	CM	Africa/Douala
 Blangwa	12.7752	14.5533	27208	CM	Africa/Douala
 Zhefang	24.2667	98.2833	51477	CN	Asia/Shanghai
 Zhangfeng	24.1906	97.8019	53370	CN	Asia/Shanghai
-Zepu	38.1887	77.2708	51691	CN	Asia/Urumqi
+Zepu	38.1887	77.2708	51691	CN	Asia/Shanghai
 Zibihu	26.1143	99.9527	56246	CN	Asia/Shanghai
 Yingpan	26.4500	99.1500	37406	CN	Asia/Shanghai
-Yengisar	38.9258	76.1714	31113	CN	Asia/Urumqi
+Yengisar	38.9258	76.1714	31113	CN	Asia/Shanghai
 Quxu	29.3554	90.7321	41851	CN	Asia/Shanghai
 Xigaze	29.2500	88.8833	80000	CN	Asia/Shanghai
 Tengyue	24.9949	98.5128	127133	CN	Asia/Shanghai
@@ -4767,29 +4767,29 @@ Shache	38.4167	77.2406	128145	CN	Asia/Shanghai
 Ruidian	25.5317	98.4086	28612	CN	Asia/Shanghai
 Qushi	25.2167	98.6000	42380	CN	Asia/Shanghai
 Qiemo	38.1339	85.5299	18893	CN	Asia/Shanghai
-Qarek	38.3722	76.9903	29946	CN	Asia/Urumqi
+Qarek	38.3722	76.9903	29946	CN	Asia/Shanghai
 Qamdo	31.1304	97.1798	86280	CN	Asia/Shanghai
 Yingjiang	24.7102	97.9367	80481	CN	Asia/Shanghai
-Oytograk	36.8333	81.9333	18271	CN	Asia/Urumqi
+Oytograk	36.8333	81.9333	18271	CN	Asia/Shanghai
 Nyemo	29.4374	90.1485	29989	CN	Asia/Shanghai
 Luobuqiongzi	29.1667	89.2500	42551	CN	Asia/Shanghai
 Nagqu	31.4768	92.0573	30000	CN	Asia/Shanghai
-Qaraqash	37.2725	79.7344	66541	CN	Asia/Urumqi
+Qaraqash	37.2725	79.7344	66541	CN	Asia/Shanghai
 Mengmao	24.0014	97.8650	112578	CN	Asia/Shanghai
 Menglang	22.5621	99.9103	86877	CN	Asia/Shanghai
 Mangshi	24.4533	98.5704	46353	CN	Asia/Shanghai
 Mangnai Zhen	38.3855	90.1555	18856	CN	Asia/Shanghai
-Lop	37.0789	80.1818	18127	CN	Asia/Urumqi
+Lop	37.0789	80.1818	18127	CN	Asia/Shanghai
 Longshan	24.6009	98.7042	65192	CN	Asia/Shanghai
 Liuku	25.8505	98.8557	63013	CN	Asia/Shanghai
 Lhasa	29.6500	91.1000	867900	CN	Asia/Shanghai
 Laojunmiao	39.8333	97.7333	84769	CN	Asia/Shanghai
 Bonan	25.4633	99.5283	55685	CN	Asia/Shanghai
-Langru	36.8933	79.6214	16505	CN	Asia/Urumqi
+Langru	36.8933	79.6214	16505	CN	Asia/Shanghai
 Maizhokunggar	29.8377	91.7289	49511	CN	Asia/Shanghai
-Kokyar	36.8190	81.6333	18582	CN	Asia/Urumqi
+Kokyar	36.8190	81.6333	18582	CN	Asia/Shanghai
 Kashgar	39.4672	75.9868	506640	CN	Asia/Shanghai
-Kaqun	37.9781	76.8672	18749	CN	Asia/Urumqi
+Kaqun	37.9781	76.8672	18749	CN	Asia/Shanghai
 Judian	27.3061	99.6491	21368	CN	Asia/Shanghai
 Jinhua	26.5380	99.9172	53523	CN	Asia/Shanghai
 Jinding	26.4390	99.4406	53667	CN	Asia/Shanghai
@@ -4801,61 +4801,61 @@ Gujangbagh	37.1093	79.9343	408894	CN	Asia/Shanghai
 Yushu	33.0012	97.0089	141308	CN	Asia/Shanghai
 Gudong	25.3417	98.4830	45528	CN	Asia/Shanghai
 Gengqing	31.8167	98.5806	88542	CN	Asia/Shanghai
-Elixku	38.7092	77.3706	36793	CN	Asia/Urumqi
+Elixku	38.7092	77.3706	36793	CN	Asia/Shanghai
 Deqen	29.9618	90.7188	62400	CN	Asia/Shanghai
 Dagze	29.6733	91.3453	32318	CN	Asia/Shanghai
 Damxung	30.4780	91.1055	47900	CN	Asia/Shanghai
-Langgar	36.7000	81.5000	19524	CN	Asia/Urumqi
+Langgar	36.7000	81.5000	19524	CN	Asia/Shanghai
 Bayi	29.6581	94.3589	21400	CN	Asia/Shanghai
 Baoshan	25.1163	99.1637	935618	CN	Asia/Shanghai
-Artux	39.7084	76.1797	285000	CN	Asia/Urumqi
-Layka	37.0769	79.7317	29032	CN	Asia/Urumqi
-Saybag	37.1497	79.6583	32355	CN	Asia/Urumqi
-Arix	36.7554	81.6077	17941	CN	Asia/Urumqi
-Xambabazar	36.8864	81.5097	19796	CN	Asia/Urumqi
-Yuli	41.3370	86.2566	22474	CN	Asia/Urumqi
-Yanqi	42.0632	86.5718	31773	CN	Asia/Urumqi
+Artux	39.7084	76.1797	285000	CN	Asia/Shanghai
+Layka	37.0769	79.7317	29032	CN	Asia/Shanghai
+Saybag	37.1497	79.6583	32355	CN	Asia/Shanghai
+Arix	36.7554	81.6077	17941	CN	Asia/Shanghai
+Xambabazar	36.8864	81.5097	19796	CN	Asia/Shanghai
+Yuli	41.3370	86.2566	22474	CN	Asia/Shanghai
+Yanqi	42.0632	86.5718	31773	CN	Asia/Shanghai
 Xinyuan	43.4265	83.2496	282718	CN	Asia/Shanghai
-Wujiaqu	44.1628	87.5217	154400	CN	Asia/Urumqi
-Wensu	41.2755	80.2361	83110	CN	Asia/Urumqi
-Wusu	44.4310	84.6762	72587	CN	Asia/Urumqi
-Urumqi	43.8010	87.6005	4054000	CN	Asia/Urumqi
+Wujiaqu	44.1628	87.5217	154400	CN	Asia/Shanghai
+Wensu	41.2755	80.2361	83110	CN	Asia/Shanghai
+Wusu	44.4310	84.6762	72587	CN	Asia/Shanghai
+Urumqi	43.8010	87.6005	4054000	CN	Asia/Shanghai
 Turpan	42.9477	89.1789	273385	CN	Asia/Shanghai
 Tacheng	46.7454	82.9585	161037	CN	Asia/Shanghai
 Shihezi	44.3023	86.0369	572772	CN	Asia/Shanghai
-Sandaohezi	44.3260	85.6201	60129	CN	Asia/Urumqi
-Chapchal	43.8355	81.1476	22111	CN	Asia/Urumqi
-Luntai	41.7795	84.2705	43314	CN	Asia/Urumqi
+Sandaohezi	44.3260	85.6201	60129	CN	Asia/Shanghai
+Chapchal	43.8355	81.1476	22111	CN	Asia/Shanghai
+Luntai	41.7795	84.2705	43314	CN	Asia/Shanghai
 Xincheng	41.7150	82.9325	102752	CN	Asia/Shanghai
 Korla	41.7606	86.1523	549324	CN	Asia/Shanghai
-Qarasu	44.2028	80.4164	71446	CN	Asia/Urumqi
+Qarasu	44.2028	80.4164	71446	CN	Asia/Shanghai
 Karamay	45.5847	84.8872	261445	CN	Asia/Shanghai
-Jelilyuzi	43.9749	81.5356	37238	CN	Asia/Urumqi
-Ghulja	43.9151	81.3215	269158	CN	Asia/Urumqi
-Tewulike	42.2586	86.8573	32541	CN	Asia/Urumqi
-Hoxtolgay	46.5187	86.0021	22000	CN	Asia/Urumqi
+Jelilyuzi	43.9749	81.5356	37238	CN	Asia/Shanghai
+Ghulja	43.9151	81.3215	269158	CN	Asia/Shanghai
+Tewulike	42.2586	86.8573	32541	CN	Asia/Shanghai
+Hoxtolgay	46.5187	86.0021	22000	CN	Asia/Shanghai
 Hejing	42.3107	86.3910	46600	CN	Asia/Shanghai
 Hami	42.8339	93.5060	246373	CN	Asia/Shanghai
 Fuyun	46.9919	89.5212	19772	CN	Asia/Shanghai
-Emin	46.5258	83.6342	57782	CN	Asia/Urumqi
+Emin	46.5258	83.6342	57782	CN	Asia/Shanghai
 Xininglu	44.3396	84.9043	69361	CN	Asia/Shanghai
-Dure	46.5119	88.5339	15253	CN	Asia/Urumqi
+Dure	46.5119	88.5339	15253	CN	Asia/Shanghai
 Dunhuang	40.1667	94.6833	186027	CN	Asia/Shanghai
 Changji	44.0078	87.3046	198776	CN	Asia/Shanghai
 Burqin	47.7028	86.8637	20205	CN	Asia/Shanghai
-Bohu	41.9787	86.6318	22283	CN	Asia/Urumqi
-Beitun	47.3525	87.8205	20414	CN	Asia/Urumqi
-Baijiantan	45.6930	85.1394	50825	CN	Asia/Urumqi
-Ala'er	40.5418	81.2657	126259	CN	Asia/Urumqi
+Bohu	41.9787	86.6318	22283	CN	Asia/Shanghai
+Beitun	47.3525	87.8205	20414	CN	Asia/Shanghai
+Baijiantan	45.6930	85.1394	50825	CN	Asia/Shanghai
+Ala'er	40.5418	81.2657	126259	CN	Asia/Shanghai
 Jinshanlu	47.8505	88.1329	190064	CN	Asia/Shanghai
 Aqsu	41.1842	80.2792	535657	CN	Asia/Shanghai
-Oymak	47.8781	86.9895	15187	CN	Asia/Urumqi
-Kax	43.6411	81.8700	23543	CN	Asia/Urumqi
-Baytokay	43.6817	81.7889	19217	CN	Asia/Urumqi
-Yengitam	43.7458	81.6569	24761	CN	Asia/Urumqi
-Dadamtu	43.9803	81.3142	36572	CN	Asia/Urumqi
-Yuqunweng	43.8744	81.6206	46759	CN	Asia/Urumqi
-Panjim	44.0075	81.4247	25307	CN	Asia/Urumqi
+Oymak	47.8781	86.9895	15187	CN	Asia/Shanghai
+Kax	43.6411	81.8700	23543	CN	Asia/Shanghai
+Baytokay	43.6817	81.7889	19217	CN	Asia/Shanghai
+Yengitam	43.7458	81.6569	24761	CN	Asia/Shanghai
+Dadamtu	43.9803	81.3142	36572	CN	Asia/Shanghai
+Yuqunweng	43.8744	81.6206	46759	CN	Asia/Shanghai
+Panjim	44.0075	81.4247	25307	CN	Asia/Shanghai
 Liangji	33.9639	117.9694	52048	CN	Asia/Shanghai
 Lanshan	33.9361	117.7250	55442	CN	Asia/Shanghai
 Qing'an	33.9694	117.8806	48234	CN	Asia/Shanghai
@@ -6614,19 +6614,19 @@ Nantong	28.9439	106.8819	46684	CN	Asia/Shanghai
 Maliuzui	29.6929	106.9440	18847	CN	Asia/Shanghai
 Guolemude	36.4293	94.8246	31941	CN	Asia/Shanghai
 Anxiang	38.3834	114.5405	38345	CN	Asia/Shanghai
-Mugala	36.8545	81.6642	30179	CN	Asia/Urumqi
+Mugala	36.8545	81.6642	30179	CN	Asia/Shanghai
 Xingning	24.1483	115.7227	274499	CN	Asia/Shanghai
 Lingquan	49.4052	117.6770	18336	CN	Asia/Shanghai
 Damoujia	36.5436	119.8133	47569	CN	Asia/Shanghai
-Bageqi	37.1407	79.8351	57153	CN	Asia/Urumqi
-Tawakule	37.7588	80.2165	26983	CN	Asia/Urumqi
-Han'airike	37.5417	80.1174	43751	CN	Asia/Urumqi
-Ying'awati	37.2987	79.8303	23624	CN	Asia/Urumqi
+Bageqi	37.1407	79.8351	57153	CN	Asia/Shanghai
+Tawakule	37.7588	80.2165	26983	CN	Asia/Shanghai
+Han'airike	37.5417	80.1174	43751	CN	Asia/Shanghai
+Ying'awati	37.2987	79.8303	23624	CN	Asia/Shanghai
 Rizhao	35.4141	119.5291	661943	CN	Asia/Shanghai
 Shanwang	36.5454	118.7110	63195	CN	Asia/Shanghai
 Puyang	35.7564	115.0436	655674	CN	Asia/Shanghai
-Taxkowruk	43.8926	81.3060	17015	CN	Asia/Urumqi
-Onyar	43.8504	81.7831	26322	CN	Asia/Urumqi
+Taxkowruk	43.8926	81.3060	17015	CN	Asia/Shanghai
+Onyar	43.8504	81.7831	26322	CN	Asia/Shanghai
 Mengman	22.3216	100.8879	18962	CN	Asia/Shanghai
 Fudong	23.1232	100.0001	16754	CN	Asia/Shanghai
 Jianshui	24.2774	101.2240	490000	CN	Asia/Shanghai
@@ -6648,19 +6648,19 @@ Rugao	32.3704	120.5765	257400	CN	Asia/Shanghai
 Jinzhong	37.6840	112.7547	1226617	CN	Asia/Shanghai
 Baoji	34.3678	107.2370	1437802	CN	Asia/Shanghai
 Qipan	34.2447	118.2211	66419	CN	Asia/Shanghai
-Huocheng	44.0530	80.8717	360000	CN	Asia/Urumqi
+Huocheng	44.0530	80.8717	360000	CN	Asia/Shanghai
 Longnan	33.3979	104.9170	85826	CN	Asia/Shanghai
 Bayan Nur	40.7414	107.3860	1760000	CN	Asia/Shanghai
-Huoshilafu	37.8664	76.6958	17351	CN	Asia/Urumqi
-Gulebage	38.4127	77.2303	22255	CN	Asia/Urumqi
-Sandaoling Lutiankuang Wuqi Nongchang	43.0148	92.8828	30513	CN	Asia/Urumqi
-Siyeke	36.8853	81.5230	21862	CN	Asia/Urumqi
+Huoshilafu	37.8664	76.6958	17351	CN	Asia/Shanghai
+Gulebage	38.4127	77.2303	22255	CN	Asia/Shanghai
+Sandaoling Lutiankuang Wuqi Nongchang	43.0148	92.8828	30513	CN	Asia/Shanghai
+Siyeke	36.8853	81.5230	21862	CN	Asia/Shanghai
 Bazhong	31.8694	106.7443	2712894	CN	Asia/Shanghai
 Tumxuk	39.8698	79.0612	135727	CN	Asia/Shanghai
 Wulong	29.3243	107.7606	78225	CN	Asia/Shanghai
 Chongzuo	22.3816	107.3683	384905	CN	Asia/Shanghai
 Zhakou	21.7066	109.4750	31173	CN	Asia/Shanghai
-Kageleke	37.3010	79.6013	75730	CN	Asia/Urumqi
+Kageleke	37.3010	79.6013	75730	CN	Asia/Shanghai
 Fangchenggang	21.7694	108.3566	276315	CN	Asia/Shanghai
 Dali Old Town	25.6886	100.1589	82566	CN	Asia/Shanghai
 Haidong Zhen	25.7098	100.2606	21274	CN	Asia/Shanghai
@@ -6763,45 +6763,45 @@ Maguan	35.0662	106.0332	22032	CN	Asia/Shanghai
 Muhe	35.0234	106.1349	16592	CN	Asia/Shanghai
 Qingyang	35.7098	107.6445	2125400	CN	Asia/Shanghai
 Quankou	37.3522	101.7393	18308	CN	Asia/Shanghai
-Alamaiti	38.5820	77.4762	23583	CN	Asia/Urumqi
-Arele	38.3801	77.3132	17398	CN	Asia/Urumqi
-Awati	38.6084	77.3964	25119	CN	Asia/Urumqi
-Azhatebage	38.6588	77.4664	15846	CN	Asia/Urumqi
-Bage'awati	38.4891	77.5402	16951	CN	Asia/Urumqi
-Baishikante	38.4596	77.4790	39243	CN	Asia/Urumqi
-Dunbage	38.8574	77.5047	17579	CN	Asia/Urumqi
-Huangdi	38.8090	77.4486	34658	CN	Asia/Urumqi
-Kuoshi'airike	38.6228	77.2795	16413	CN	Asia/Urumqi
-Mixia	38.4540	77.2492	32419	CN	Asia/Urumqi
-Paikeqi	38.5501	77.2083	19809	CN	Asia/Urumqi
-Tage'erqi	38.5452	77.2573	34554	CN	Asia/Urumqi
-Tuomuwusitang	38.3631	77.2315	29579	CN	Asia/Urumqi
-Wudalike	38.3618	77.1297	31525	CN	Asia/Urumqi
-Yigai'erqi	38.3407	77.4691	27038	CN	Asia/Urumqi
-Yishikuli	38.4889	77.2014	29930	CN	Asia/Urumqi
-Bayandai	43.9659	81.2485	33131	CN	Asia/Urumqi
-Hudiyuzi	43.9255	81.4121	18537	CN	Asia/Urumqi
-Arewusitang	43.7977	81.5243	19986	CN	Asia/Urumqi
-Awuliya	43.9303	81.6932	15427	CN	Asia/Urumqi
+Alamaiti	38.5820	77.4762	23583	CN	Asia/Shanghai
+Arele	38.3801	77.3132	17398	CN	Asia/Shanghai
+Awati	38.6084	77.3964	25119	CN	Asia/Shanghai
+Azhatebage	38.6588	77.4664	15846	CN	Asia/Shanghai
+Bage'awati	38.4891	77.5402	16951	CN	Asia/Shanghai
+Baishikante	38.4596	77.4790	39243	CN	Asia/Shanghai
+Dunbage	38.8574	77.5047	17579	CN	Asia/Shanghai
+Huangdi	38.8090	77.4486	34658	CN	Asia/Shanghai
+Kuoshi'airike	38.6228	77.2795	16413	CN	Asia/Shanghai
+Mixia	38.4540	77.2492	32419	CN	Asia/Shanghai
+Paikeqi	38.5501	77.2083	19809	CN	Asia/Shanghai
+Tage'erqi	38.5452	77.2573	34554	CN	Asia/Shanghai
+Tuomuwusitang	38.3631	77.2315	29579	CN	Asia/Shanghai
+Wudalike	38.3618	77.1297	31525	CN	Asia/Shanghai
+Yigai'erqi	38.3407	77.4691	27038	CN	Asia/Shanghai
+Yishikuli	38.4889	77.2014	29930	CN	Asia/Shanghai
+Bayandai	43.9659	81.2485	33131	CN	Asia/Shanghai
+Hudiyuzi	43.9255	81.4121	18537	CN	Asia/Shanghai
+Arewusitang	43.7977	81.5243	19986	CN	Asia/Shanghai
+Awuliya	43.9303	81.6932	15427	CN	Asia/Shanghai
 Daxing'anling	52.3338	124.7124	520000	CN	Asia/Shanghai
-Samuyuzi	43.7195	81.8640	19621	CN	Asia/Urumqi
-Weiwu'eryuqiwen	43.7560	81.8606	18669	CN	Asia/Urumqi
-Arele	36.8130	81.6669	17941	CN	Asia/Urumqi
-Jiayi	36.8548	81.6355	17612	CN	Asia/Urumqi
-Buzhake	37.0657	79.8000	27137	CN	Asia/Urumqi
-Yisilamu'awati	37.5849	80.1840	19828	CN	Asia/Urumqi
-Akesalayi	37.1692	79.6898	27352	CN	Asia/Urumqi
-Jiahanbage	37.1965	79.7057	24524	CN	Asia/Urumqi
-Ka'ersai	37.4842	79.5956	40892	CN	Asia/Urumqi
-Kuiya	37.2960	79.6358	43212	CN	Asia/Urumqi
-Kuoyiqi	37.3545	79.7210	26346	CN	Asia/Urumqi
-Manglai	37.2752	79.6781	23408	CN	Asia/Urumqi
-Puqiakeqi	37.3174	79.7053	35142	CN	Asia/Urumqi
-Tuohula	37.2423	79.6928	18800	CN	Asia/Urumqi
-Tuwaite	37.3449	79.7681	24685	CN	Asia/Urumqi
-Wu'erqi	37.3202	79.5593	16400	CN	Asia/Urumqi
-Yawa	37.4119	79.5143	33949	CN	Asia/Urumqi
-Zhawa	37.2142	79.6290	52165	CN	Asia/Urumqi
+Samuyuzi	43.7195	81.8640	19621	CN	Asia/Shanghai
+Weiwu'eryuqiwen	43.7560	81.8606	18669	CN	Asia/Shanghai
+Arele	36.8130	81.6669	17941	CN	Asia/Shanghai
+Jiayi	36.8548	81.6355	17612	CN	Asia/Shanghai
+Buzhake	37.0657	79.8000	27137	CN	Asia/Shanghai
+Yisilamu'awati	37.5849	80.1840	19828	CN	Asia/Shanghai
+Akesalayi	37.1692	79.6898	27352	CN	Asia/Shanghai
+Jiahanbage	37.1965	79.7057	24524	CN	Asia/Shanghai
+Ka'ersai	37.4842	79.5956	40892	CN	Asia/Shanghai
+Kuiya	37.2960	79.6358	43212	CN	Asia/Shanghai
+Kuoyiqi	37.3545	79.7210	26346	CN	Asia/Shanghai
+Manglai	37.2752	79.6781	23408	CN	Asia/Shanghai
+Puqiakeqi	37.3174	79.7053	35142	CN	Asia/Shanghai
+Tuohula	37.2423	79.6928	18800	CN	Asia/Shanghai
+Tuwaite	37.3449	79.7681	24685	CN	Asia/Shanghai
+Wu'erqi	37.3202	79.5593	16400	CN	Asia/Shanghai
+Yawa	37.4119	79.5143	33949	CN	Asia/Shanghai
+Zhawa	37.2142	79.6290	52165	CN	Asia/Shanghai
 Dazeshan	36.9887	119.9222	60034	CN	Asia/Shanghai
 Dianzi	36.9011	119.8657	51267	CN	Asia/Shanghai
 Yanghe	36.1381	119.9135	50371	CN	Asia/Shanghai
@@ -6849,7 +6849,7 @@ Santo Antonio	22.2021	113.5439	129800	CN	Asia/Macau
 Sao Lazaro	22.1999	113.5490	33100	CN	Asia/Macau
 Sao Lourenco	22.1885	113.5349	51700	CN	Asia/Macau
 Yumen	40.2914	97.0454	15612	CN	Asia/Shanghai
-Huyanghe	44.6984	84.8336	29891	CN	Asia/Urumqi
+Huyanghe	44.6984	84.8336	29891	CN	Asia/Shanghai
 Jinshan	30.8356	121.2937	822776	CN	Asia/Shanghai
 Fengxiang	30.8584	121.4678	1140872	CN	Asia/Shanghai
 Chongming	31.6185	121.6962	637921	CN	Asia/Shanghai
@@ -20398,11 +20398,11 @@ Payathonzu	15.3177	98.3884	27311	MM	Asia/Yangon
 Laukkai	23.6961	98.7621	23435	MM	Asia/Yangon
 Sangyoung	16.8061	96.1335	89618	MM	Asia/Yangon
 Mingala Tangnyunt	16.7886	96.1723	132494	MM	Asia/Yangon
-Uliastay	47.7417	96.8444	16265	MN	Asia/Hovd
+Uliastay	47.7417	96.8444	16265	MN	Asia/Ulaanbaatar
 Ulaangom	49.9811	92.0667	30092	MN	Asia/Hovd
 Olgii	48.9683	89.9625	28400	MN	Asia/Hovd
 Khovd	48.0056	91.6419	29800	MN	Asia/Hovd
-Altai	46.3722	96.2583	17617	MN	Asia/Hovd
+Altai	46.3722	96.2583	17617	MN	Asia/Ulaanbaatar
 Ulan Bator	47.9077	106.8832	844818	MN	Asia/Ulaanbaatar
 Tsetserleg	47.4750	101.4542	21620	MN	Asia/Ulaanbaatar
 Suhbaatar	50.2314	106.2078	22741	MN	Asia/Ulaanbaatar
@@ -20534,7 +20534,7 @@ Gustavo Adolfo Madero	19.4939	-99.1107	1185772	MX	America/Mexico_City
 Villaflores	16.2338	-93.2701	37237	MX	America/Mexico_City
 Veracruz	19.1809	-96.1429	428323	MX	America/Mexico_City
 Venustiano Carranza	16.3385	-92.5632	15496	MX	America/Mexico_City
-Valle Hermoso	25.6732	-97.8127	48918	MX	America/Monterrey
+Valle Hermoso	25.6732	-97.8127	48918	MX	America/Matamoros
 Valladolid	20.6881	-88.1994	48973	MX	America/Merida
 Uman	20.8815	-89.7480	39611	MX	America/Merida
 Tuxtla	16.7536	-93.1158	604147	MX	America/Merida
@@ -20619,7 +20619,7 @@ San Cristobal de las Casas	16.7301	-92.6382	215874	MX	America/Merida
 San Andres Tuxtla	18.4487	-95.2133	61769	MX	America/Mexico_City
 Salina Cruz	16.1754	-95.1942	84438	MX	America/Mexico_City
 Rioverde	21.9311	-99.9949	53128	MX	America/Mexico_City
-Ciudad Rio Bravo	25.9851	-98.0896	95647	MX	America/Monterrey
+Ciudad Rio Bravo	25.9851	-98.0896	95647	MX	America/Matamoros
 Rio Blanco	18.8304	-97.1560	40611	MX	America/Mexico_City
 Reynosa	26.0800	-98.2846	589466	MX	America/Matamoros
 Reforma	17.8590	-93.1538	26257	MX	America/Merida
@@ -20750,7 +20750,7 @@ Ciudad Victoria	23.7406	-99.1436	332100	MX	America/Monterrey
 Ciudad Serdan	18.9886	-97.4464	23824	MX	America/Mexico_City
 Fray Bernardino de Sahagun	19.7727	-98.5823	28609	MX	America/Mexico_City
 Ciudad Nezahualcoyotl	19.4006	-99.0148	1077208	MX	America/Mexico_City
-Ciudad Miguel Aleman	26.3982	-99.0286	19997	MX	America/Monterrey
+Ciudad Miguel Aleman	26.3982	-99.0286	19997	MX	America/Matamoros
 Ciudad Mendoza	18.8065	-97.1787	35641	MX	America/Mexico_City
 Ciudad Madero	22.2475	-97.8367	197216	MX	America/Monterrey
 Ciudad Fernandez	21.9404	-100.0115	32006	MX	America/Mexico_City
@@ -20957,7 +20957,7 @@ Nueva Italia de Ruiz	19.0247	-102.0931	32467	MX	America/Mexico_City
 Nochistlan de Mejia	21.3636	-102.8475	16562	MX	America/Mexico_City
 Navolato	24.7668	-107.6977	29153	MX	America/Mazatlan
 Navojoa	27.0706	-109.4434	113836	MX	America/Hermosillo
-Nava	28.4207	-100.7656	22192	MX	America/Monterrey
+Nava	28.4207	-100.7656	22192	MX	America/Matamoros
 Moroleon	20.1303	-101.1908	43200	MX	America/Mexico_City
 Morelia	19.7008	-101.1844	743275	MX	America/Mexico_City
 Monterrey	25.6843	-100.3172	1135512	MX	America/Monterrey
@@ -21078,7 +21078,7 @@ Apatzingan	19.0886	-102.3570	102362	MX	America/Mexico_City
 Apaseo el Grande	20.5455	-100.6879	26121	MX	America/Mexico_City
 Apaseo el Alto	20.4563	-100.6213	27991	MX	America/Mexico_City
 Ameca	20.5478	-104.0461	36156	MX	America/Mexico_City
-Allende	28.3412	-100.8511	20694	MX	America/Monterrey
+Allende	28.3412	-100.8511	20694	MX	America/Matamoros
 Ciudad de Allende	25.2812	-100.0193	26065	MX	America/Monterrey
 Juan Aldama	28.8378	-105.9123	18642	MX	America/Chihuahua
 Ahualulco de Mercado	20.7014	-103.9746	15512	MX	America/Mexico_City
@@ -21091,7 +21091,7 @@ Hidalgo	25.9724	-100.4522	16524	MX	America/Monterrey
 Dolores Hidalgo	21.1561	-100.9325	67101	MX	America/Mexico_City
 Las Guacamayas	18.0191	-102.2101	37980	MX	America/Mexico_City
 Ciudad Lazaro Cardenas	17.9626	-102.1989	196003	MX	America/Mexico_City
-San Jose del Valle	20.7638	-105.2281	22541	MX	America/Mazatlan
+San Jose del Valle	20.7638	-105.2281	22541	MX	America/Bahia_Banderas
 Las Delicias	32.4089	-116.9436	15486	MX	America/Tijuana
 Hacienda Santa Fe	20.5181	-103.3806	86935	MX	America/Mexico_City
 Fuentes del Valle	19.6325	-99.1386	74087	MX	America/Mexico_City
@@ -22505,7 +22505,7 @@ Victoria	14.2277	121.3292	24456	PH	Asia/Manila
 Victoria	13.1772	121.2781	52215	PH	Asia/Manila
 Veruela	8.0731	125.9558	18114	PH	Asia/Manila
 Valenzuela	14.7000	120.9667	725173	PH	Asia/Manila
-NIA Valencia	7.9064	125.0942	223620	PH	Asia/Manila
+Valencia	7.9064	125.0942	223620	PH	Asia/Manila
 Urdaneta	15.9761	120.5711	145935	PH	Asia/Manila
 Ualog	10.5740	123.3933	60548	PH	Asia/Manila
 Tupi	6.3344	124.9528	78599	PH	Asia/Manila
@@ -23787,7 +23787,7 @@ Dura	31.5078	35.0293	20835	PS	Asia/Hebron
 Bethlehem	31.7049	35.2038	29019	PS	Asia/Hebron
 Bayt Jala	31.7155	35.1879	16183	PS	Asia/Hebron
 Bayt Hanina	31.8300	35.2254	27000	PS	Asia/Hebron
-Battir	31.7000	35.1167	56746	PS	Asia/Jerusalem
+Battir	31.7000	35.1167	56746	PS	Asia/Hebron
 Bani Na'im	31.5159	35.1642	19783	PS	Asia/Hebron
 Balatah	32.2121	35.2856	17146	PS	Asia/Hebron
 Az Zahiriyah	31.4097	34.9733	27616	PS	Asia/Hebron
@@ -27209,7 +27209,7 @@ Vilnohirsk	48.4842	34.0171	22079	UA	Europe/Kiev
 Vovchansk	50.2908	36.9411	17459	UA	Europe/Kiev
 Volodymyr-Volynskyi	50.8503	24.3212	37910	UA	Europe/Kiev
 Vyshneve	50.3883	30.3681	42983	UA	Europe/Kiev
-Vinnytsya	49.2322	28.4687	430091	UA	Europe/Kiev
+Vinnytsya	49.2322	28.4687	337200	UA	Europe/Kiev
 Vynnyky	49.8167	24.1442	19037	UA	Europe/Kiev
 Vilnyansk	47.9477	35.4403	15044	UA	Europe/Kiev
 Verkhnodniprovsk	48.6556	34.3262	15477	UA	Europe/Kiev
@@ -28015,7 +28015,7 @@ Richmond	39.8289	-84.8902	35854	US	America/Indiana/Indianapolis
 Seymour	38.9592	-85.8902	19478	US	America/Indiana/Indianapolis
 Shelbyville	39.5214	-85.7769	19133	US	America/Indiana/Indianapolis
 Terre Haute	39.4667	-87.4139	60825	US	America/Indiana/Indianapolis
-Vincennes	38.6773	-87.5286	18012	US	America/Chicago
+Vincennes	38.6773	-87.5286	18012	US	America/Indiana/Vincennes
 Zionsville	39.9509	-86.2619	26296	US	America/Indiana/Indianapolis
 Derby	37.5456	-97.2689	23509	US	America/Chicago
 Emporia	38.4039	-96.1817	24649	US	America/Chicago
